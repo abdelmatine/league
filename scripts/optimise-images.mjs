@@ -16,14 +16,15 @@ const WORK = 1280 // working canvas: every source is rendered square at this siz
 // trim: % cut from each edge (zooms past margins); negative pads instead (small marks breathe).
 // plate: colour behind the art; 'gold' is a light radial disc for dark marks on our navy crest.
 const EMBLEMS = {
-  electrocute: { src: 'public/assets/electrocute.png', plate: '#E3261C', trim: 3 },
-  planify: { src: 'public/assets/cal.png', plate: '#2C4A5E', trim: 0 },
-  'mondas-ol': { src: 'public/assets/mondas.png', plate: '#F5B800', trim: 5 },
-  'zinine-gym': { src: 'public/assets/gym.jpg', plate: '#FFFFFF', trim: 15 },
-  'glimmer-grace': { src: 'public/assets/glimmer.png', plate: '#FFFFFF', trim: 7 },
-  vehicool: { src: 'public/icons/vehicool.svg', plate: 'gold', trim: -19 },
-  'sam-medicale': { src: 'public/icons/sam.svg', plate: '#003D37', trim: 0 },
-  mono: { src: 'public/icons/mono.svg', plate: '#4FD1D9', trim: 3 },
+  electrocute: { src: 'assets-src/electrocute.png', plate: '#E3261C', trim: 3 },
+  planify: { src: 'assets-src/cal.png', plate: '#2C4A5E', trim: 0 },
+  'mondas-ol': { src: 'assets-src/mondas.png', plate: '#F5B800', trim: 5 },
+  'zinine-gym': { src: 'assets-src/gym.jpg', plate: '#FFFFFF', trim: 15 },
+  'glimmer-grace': { src: 'assets-src/glimmer.png', plate: '#FFFFFF', trim: 7 },
+  vehicool: { src: 'assets-src/icons/vehicool.svg', plate: 'gold', trim: -19 },
+  'sam-medicale': { src: 'assets-src/icons/sam.svg', plate: '#003D37', trim: 0 },
+  'fixed-app': { src: 'assets-src/fixed-app.svg', plate: '#8E2A36', trim: 4 }, // our own mark: the original logo is a telecom company's
+  mono: { src: 'assets-src/icons/mono.svg', plate: '#4FD1D9', trim: 3 },
 }
 
 const goldDisc = (s) =>
@@ -57,9 +58,10 @@ async function emblem(slug, { src, plate, trim }) {
 }
 
 mkdirSync(OUT, { recursive: true })
-for (const [slug, spec] of Object.entries(EMBLEMS)) await emblem(slug, spec)
+const only = process.argv[2]?.split(',') // node scripts/optimise-images.mjs [slug,slug]
+for (const [slug, spec] of Object.entries(EMBLEMS)) if (!only || only.includes(slug)) await emblem(slug, spec)
 
 // Profile photo: one WebP at 480 px wide covers the crests (display x zoom 1.6 x 2-3 dpr); the face crop stays in CSS.
 mkdirSync('public/assets/profile', { recursive: true })
-await sharp('public/assets/foto.jpg').resize({ width: 480 }).webp({ quality: 80, effort: 6 }).toFile('public/assets/profile/foto-480.webp')
+await sharp('assets-src/foto.jpg').resize({ width: 480 }).webp({ quality: 80, effort: 6 }).toFile('public/assets/profile/foto-480.webp')
 console.log('done')

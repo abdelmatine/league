@@ -12,3 +12,12 @@ test('About is the profile screen; Career and Achievements stay hidden while emp
   await expect(page.locator('#achievements')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Career', exact: true })).toHaveCount(0)
 })
+
+test('paper shows the real counters, even when About was never scrolled to', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const numbers = page.locator('#about [data-to]')
+  await expect(numbers.first()).toHaveText('0')
+  await page.evaluate('dispatchEvent(new Event("beforeprint"))')
+  for (const n of await numbers.all()) await expect(n).toHaveText((await n.getAttribute('data-to'))!)
+})

@@ -17,9 +17,9 @@ describe('contact rules', () => {
     expect(checkEmail(' lena@moreau.studio ')).toBe('')
   })
 
-  it('needs a message of 10 to 1000 characters and counts what is left', () => {
+  it('needs a message of 10 to 1000 characters with one constant error, so it is announced once', () => {
     expect(checkMessage('')).toMatch(/short message/)
-    expect(checkMessage('Hi there')).toMatch(/2 to go/)
+    expect(checkMessage('Hi there')).toBe('Write at least 10 characters.')
     expect(checkMessage('Hello there')).toBe('')
     expect(checkMessage('x'.repeat(1000))).toBe('')
     expect(checkMessage('x'.repeat(1001))).toMatch(/under 1000/)

@@ -16,6 +16,7 @@ const SPAN = 310
 /** Seconds the match stays open (C04). */
 const WINDOW = 12
 const DRAIN_AT = 0.8
+const RULE = 'Closes by itself; hover or focus to pause'
 
 const n2 = (v: number) => Math.round(v * 100) / 100
 const pt = (deg: number, r: number) => [CX + r * Math.sin((deg * Math.PI) / 180), CY - r * Math.cos((deg * Math.PI) / 180)]
@@ -51,10 +52,11 @@ const Band = ({ className }: { className: string }) => (
   </g>
 )
 
-/** MATCH FOUND: shown once the message has been sent. ACCEPT and DECLINE only close it; the ring empties in
- *  12 s (paused while hovered or keyboard-focused) and then counts as accepted. Reduced motion: a still,
+/** MATCH FOUND: shown once the message has been sent, or copied for LinkedIn (`linkedin`). The ring empties in
+ *  12 s (paused while hovered or keyboard-focused) and then counts as accepted, or as declined for LinkedIn:
+ *  only a click may open a tab. Reduced motion: a still,
  *  full ring and no countdown. `onResult` fires at the decision, `onClosed` once focus is back on the page. */
-export function ReadyCheck({ open, onResult, onClosed }: { open: boolean; onResult: (r: Result) => void; onClosed: (r: Result) => void }) {
+export function ReadyCheck({ linkedin, open, onResult, onClosed }: { linkedin: boolean; open: boolean; onResult: (r: Result) => void; onClosed: (r: Result) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const [closing, setClosing] = useState(false)
   const [decided, setDecided] = useState<Result | null>(null)
@@ -107,7 +109,7 @@ export function ReadyCheck({ open, onResult, onClosed }: { open: boolean; onResu
     Object.assign(s, { phase: 'countdown', result: null, hover: false, key: false })
     // Undo the last match's motion, property by property: 'all' would also wipe the colours set in style.
     const motion = { clearProps: 'opacity,transform,transformOrigin,filter,textShadow' }
-    gsap.set(q('.rc-backdrop, .rc-glow, .rc-stage, .rc-line, .rc-art, .rc-energy, .rc-lit, .rc-full, .rc-head, .rc-orn, .rc-icon, .rc-icon *, .rc-details, .rc-grey'), motion)
+    gsap.set(q('.rc-backdrop, .rc-glow, .rc-stage, .rc-line, .rc-art, .rc-energy, .rc-lit, .rc-full, .rc-head, .rc-orn, .rc-icon, .rc-icon *, .rc-details, .rc-grey, .rc-rule'), motion)
     gsap.set([title, accept, decline], motion)
     title.classList.remove('is-pulse')
     // Countdown: the lit band empties from its start while the head rides the edge.
@@ -159,7 +161,7 @@ export function ReadyCheck({ open, onResult, onClosed }: { open: boolean; onResu
       .call(
         () => {
           pal('drain')
-          drain.current = gsap.to(e, { v: SPAN, duration: WINDOW - DRAIN_AT, ease: 'none', onUpdate: draw, onComplete: () => choose('timeout') })
+          drain.current = gsap.to(e, { v: SPAN, duration: WINDOW - DRAIN_AT, ease: 'none', onUpdate: draw, onComplete: () => choose(linkedin ? 'declined' : 'timeout') })
           syncPause()
         },
         [],
@@ -202,6 +204,7 @@ export function ReadyCheck({ open, onResult, onClosed }: { open: boolean; onResu
     finish()
     onResult(r)
     setDecided(r)
+    gsap.set(el().q('.rc-rule'), { opacity: 0 }) // the choice is made: nothing closes by itself any more
     const { q, title, accept, decline, pal } = el()
     title.classList.remove('is-pulse')
     const close = () => setClosing(true)
@@ -232,7 +235,7 @@ export function ReadyCheck({ open, onResult, onClosed }: { open: boolean; onResu
       pal('idle')
       gsap.set(q('.rc-lit, .rc-head'), { opacity: 0 })
       gsap.set(q('.rc-full'), { opacity: 1 })
-      gsap.set(decline, { opacity: 0 })
+      gsap.set([accept, decline], { opacity: 0 })
       return void gsap.to(quiet, { opacity: 0, duration: 0.15, ease: 'none', delay: 1.2, onComplete: close })
     }
     const a = gsap.timeline()
@@ -243,7 +246,7 @@ export function ReadyCheck({ open, onResult, onClosed }: { open: boolean; onResu
         .to(q('.rc-accept__flash'), { opacity: 0, duration: 0.35, ease: 'power2.out' }, 0.3)
     }
     pal('flash')
-    a.to(decline, { opacity: 0, duration: 0.1, ease: 'none' }, 0)
+    a.to([accept, decline], { opacity: 0, duration: 0.2, ease: 'none' }, 0.15)
       .to(q('.rc-lit, .rc-head'), { opacity: 0, duration: 0.18, ease: 'power2.out' }, 0)
       .fromTo(q('.rc-full'), { opacity: 0 }, { opacity: 1, duration: 0.18, ease: 'power2.out' }, 0)
       .call(() => (burst(60, 120, 0.5), wave(R + 80, 0.75, 5, 0.75)), [], 0)
@@ -252,7 +255,7 @@ export function ReadyCheck({ open, onResult, onClosed }: { open: boolean; onResu
       .call(() => pal('idle'), [], 0.26)
       .fromTo(q('.rc-icon__hot'), { opacity: 0.85 }, { opacity: 0, duration: 0.5, ease: 'power2.out' }, 0)
       .fromTo(q('.rc-icon'), { scale: 1.12 }, { scale: 1, duration: 0.4, ease: 'settle' }, 0)
-      .add(outro([...q('.rc-icon'), accept, decline]), 1.4)
+      .add(outro(q('.rc-icon')), 1.4)
   })
 
   // After the Dialog's own effect has called showModal (child effects run first): play the open, focus ACCEPT,
@@ -290,6 +293,7 @@ export function ReadyCheck({ open, onResult, onClosed }: { open: boolean; onResu
     s.opening = true
     accept.focus({ preventScroll: true }) // a scroll here would move the page behind the fixed dialog
     s.opening = false
+    s.key = accept.matches(':focus-visible') // opened from the keyboard: hold the ring until focus or pointer leaves
     dialog.addEventListener('cancel', cancel)
     dialog.addEventListener('pointermove', move)
     dialog.addEventListener('pointerleave', leave)
@@ -447,9 +451,18 @@ export function ReadyCheck({ open, onResult, onClosed }: { open: boolean; onResu
             <path d="m36 33.5 5 5-5 5-5-5Z" strokeWidth=".8" style={{ fill: 'var(--color-teal-300)', stroke: 'var(--color-teal-100)' }} />
           </svg>
         </div>
-        <p className="rc-details">{accepted ? 'Thanks for reaching out' : `Delivered to ${first}'s inbox`}</p>
+        <div className="rc-details">
+          <p className="rc-details__lead">{linkedin ? 'Your message is copied' : accepted ? 'Thanks for reaching out' : `Delivered to ${first}'s inbox`}</p>
+          {linkedin && <p>{accepted ? `Paste it in a chat with ${first}.` : `Accept to open ${first}'s LinkedIn and paste it there.`}</p>}
+        </div>
         <p id="rc-desc" className="sr-only">
-          Your message was delivered to {profile.name}'s inbox. Accept to finish, or decline to close.
+          {linkedin
+            ? `Your message is copied. Accept to open ${first}'s LinkedIn and paste it there, or decline to keep it in the form.`
+            : `Your message was delivered to ${profile.name}'s inbox. Accept to finish, or decline to close.`}{' '}
+          <span className="rc-timed">{RULE}</span>
+        </p>
+        <p className="rc-rule rc-timed" aria-hidden="true">
+          {RULE}
         </p>
       </div>
     </Dialog>

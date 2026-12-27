@@ -24,7 +24,8 @@
     height: 100vh;
     height: 100lvh;
   }
-  .hx-stage canvas {
+  /* Fades in only: a canvas that lost its context shows white, so it must go at once. */
+  html[data-stage='live'] .hx-stage canvas {
     transition: opacity var(--duration-glow) var(--ease-glow);
   }
   /* Until the first frame is on screen the hero's CSS poster stands in (data-stage is set by Stage.tsx). */
@@ -32,11 +33,12 @@
     opacity: 0;
   }
   /* No composer (LOW, or no float buffers): the Vignette effect's falloff in CSS (stops from postprocessing's
-     vignette shader at offset .3, darkness .65; gap-results gap:1). */
+     vignette shader at offset .3, darkness .65, faded to match .5; gap-results gap:1). */
   .hx-stage:not([data-post])::after {
     content: '';
     position: absolute;
     inset: 0;
+    opacity: 0.77;
     background: radial-gradient(
       ellipse farthest-corner at 50% 50%,
       transparent 38%,

@@ -53,7 +53,8 @@ export function PlayButton({ state, now }: { state: PlayState; now: number }) {
       onClick={() => {
         if (patching) return
         setBurst((n) => n + 1)
-        scrollToId('contact', { onComplete: focusFirstField })
+        // phones land on the form itself: the first field must clear the on-screen keyboard
+        scrollToId(matchMedia('(width < 48rem)').matches ? 'contact-form-title' : 'contact', { onComplete: focusFirstField })
       }}
     >
       <BrandCrest />

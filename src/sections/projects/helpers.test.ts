@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { profile } from '../../content/profile'
 import { shownProjects } from '../../lib/content'
 import { monogram } from '../../lib/content'
-import { centreOut, EMBLEM_SIZES, emblemSrc, hostOf, lobbies } from './helpers'
+import { centreOut, EMBLEM_SIZES, emblemSrc, hostOf, lobbies, SHOT_WIDTHS, shotSrc } from './helpers'
 
 describe('lobby helpers', () => {
   it('splits the projects into lobbies of the visible count', () => {
@@ -33,5 +33,15 @@ describe('optimised images', () => {
   it('ships every shown project emblem and the profile photo (else run scripts/optimise-images.mjs)', () => {
     const files = shownProjects().flatMap((p) => EMBLEM_SIZES.flatMap((s) => [emblemSrc(p.slug, s, 'avif'), emblemSrc(p.slug, s, 'webp')]))
     expect(files.concat(profile.photo).filter((f) => !existsSync(join(pub, f)))).toEqual([])
+  })
+  it('ships every screen a project lists (else run scripts/shoot-projects.mjs)', () => {
+    const files = shownProjects().flatMap((p) =>
+      (p.shots ?? []).flatMap((s, i) => {
+        const [small, large] = SHOT_WIDTHS[s.phone ? 'phone' : 'desktop']
+        return [shotSrc(p.slug, i + 1, small, 'avif'), shotSrc(p.slug, i + 1, large, 'avif'), shotSrc(p.slug, i + 1, large, 'webp')]
+      }),
+    )
+    expect(files.length).toBeGreaterThan(0)
+    expect(files.filter((f) => !existsSync(join(pub, f)))).toEqual([])
   })
 })

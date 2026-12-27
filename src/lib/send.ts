@@ -10,7 +10,7 @@ export interface Message {
   email: string
   message: string
 }
-/** The three EmailJS keys (typed in vite-env.d.ts), or null when any is missing: the form then says sending is not set up. */
+/** The three EmailJS keys (typed in vite-env.d.ts), or null when any is missing: the form then goes through LinkedIn. */
 export function configFrom(env: Record<string, string | undefined>): EmailConfig | null {
   const serviceId = env.VITE_EMAILJS_SERVICE_ID?.trim()
   const templateId = env.VITE_EMAILJS_TEMPLATE_ID?.trim()

@@ -56,6 +56,8 @@ export const glyphs = {
       <path d="m10.25 15.25 3.5 3.5m0-3.5-3.5 3.5" />
     </>,
   ),
+  pause: line(<path d="M7 5h3.25v14H7ZM13.75 5H17v14h-3.25Z" fill="currentColor" fillOpacity={0.2} />),
+  play: line(<path d="M7.5 4.75 18.5 12l-11 7.25Z" fill="currentColor" fillOpacity={0.2} />),
   menu: line(
     <>
       <path d="M4 7h16M4 12h10.5M4 17h16" />

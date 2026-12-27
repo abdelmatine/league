@@ -9,7 +9,7 @@ const t = (id: string) => techById(id)!
 
 describe('stack data', () => {
   it('labels usage with real counts only', () => {
-    expect(usageLabel(0)).toBe('No listed projects yet')
+    expect(usageLabel(0)).toBe('Not in a listed project yet')
     expect(usageLabel(1)).toBe('1 project')
     expect(usageLabel(5)).toBe('5 projects')
   })
@@ -21,17 +21,17 @@ describe('stack data', () => {
   it('filters by lane and searches name, id and lane', () => {
     const ids = (f: Parameters<typeof matches>[1], q: string) => tech.filter((x) => matches(x, f, q)).map((x) => x.id)
     expect(ids('all', '')).toHaveLength(tech.length)
-    expect(ids('mobile', '')).toEqual(['react-native', 'flutter'])
+    expect(ids('mobile', '')).toEqual(['ionic', 'react-native', 'flutter'])
     expect(ids('all', '  NEXT ')).toEqual(['nextjs'])
     expect(ids('core', 'react')).toEqual([])
-    expect(ids('all', 'data')).toEqual(['postgresql', 'redis', 'supabase', 'minio'])
+    expect(ids('all', 'data')).toEqual(['postgresql', 'redis', 'supabase', 'minio', 'prisma'])
   })
 
   it('pairs a tech with the techs it shipped alongside, most shared first', () => {
     const p = [
-      { slug: 'a', name: 'A', tag: '', description: '', image: '', link: '', stack: ['nextjs', 'nestjs', 'postgresql'] },
-      { slug: 'b', name: 'B', tag: '', description: '', image: '', link: '', stack: ['nextjs', 'postgresql'] },
-      { slug: 'c', name: 'C', tag: '', description: '', image: '', link: '', stack: ['react'], draft: true },
+      { slug: 'a', name: 'A', tag: '', description: '', built: [], stack: ['nextjs', 'nestjs', 'postgresql'] },
+      { slug: 'b', name: 'B', tag: '', description: '', built: [], stack: ['nextjs', 'postgresql'] },
+      { slug: 'c', name: 'C', tag: '', description: '', built: [], stack: ['react'], draft: true },
     ]
     expect(pairedWith('nextjs', p).map((x) => [x.tech.id, x.n])).toEqual([
       ['postgresql', 2],

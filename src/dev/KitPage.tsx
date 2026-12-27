@@ -8,7 +8,6 @@ import { Field } from '../components/ui/Field'
 import { Frame } from '../components/ui/Frame'
 import { Icon } from '../components/ui/Icon'
 import { glyphs, type IconName } from '../components/ui/glyphs'
-import { TabPanel, Tabs } from '../components/ui/Tabs'
 import { ToastRegion } from '../components/ui/Toast'
 import { Tooltip } from '../components/ui/Tooltip'
 import { useField } from '../components/ui/useField'
@@ -47,26 +46,6 @@ function Spec({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-const tabItems = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'stack', label: 'Stack' },
-  { id: 'gallery', label: 'Gallery' },
-]
-
-function TabsDemo() {
-  const [tab, setTab] = useState('overview')
-  return (
-    <Frame className="grid gap-4 p-6">
-      <Tabs label="Project detail" idBase="kit-tabs" items={tabItems} value={tab} onChange={setTab} />
-      {tabItems.map((t) => (
-        <TabPanel key={t.id} idBase="kit-tabs" id={t.id} value={tab} className="text-small">
-          {t.label} panel. Focus a tab, then use the arrow keys, Home and End.
-        </TabPanel>
-      ))}
-    </Frame>
-  )
-}
-
 const required = (v: string) => (v.trim() ? '' : 'Please add your name.')
 const email = (v: string) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? '' : 'Please check the address: it needs a name, an @ and a domain.')
 
@@ -80,7 +59,7 @@ function FieldDemo() {
         noValidate
         onSubmit={(e) => {
           e.preventDefault()
-          if ([name.check(), mail.check()].every(Boolean)) push({ title: 'Valid', text: 'Both fields pass.' })
+          if (![name.check(), mail.check()].some(Boolean)) push({ title: 'Valid', text: 'Both fields pass.' })
         }}
       >
         <Field label="Name" placeholder="What should I call you?" autoComplete="off" {...name.input} />
@@ -324,10 +303,6 @@ export default function KitPage() {
             </div>
           ))}
         </Frame>
-      </Section>
-
-      <Section title="Tabs">
-        <TabsDemo />
       </Section>
 
       <Section title="Field">

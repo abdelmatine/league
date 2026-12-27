@@ -100,6 +100,10 @@ export function createMonitor(step: (dir: -1 | 1) => void) {
   }
 }
 
+/** Touch devices show the page first: probing WebGL, the 1 MB 3D chunk and its shaders all wait until the visitor has it.
+ *  A tier pinned with ?tier= (reviews, tests) starts at once. */
+export const stageLater = () => matchMedia('(pointer: coarse)').matches && !new URLSearchParams(location.search).has('tier')
+
 let plan: StagePlan | null | undefined
 
 /** The browser's plan, probed once: null on Save-Data, without WebGL2 or on a software GPU.

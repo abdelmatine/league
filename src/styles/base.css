@@ -15,17 +15,25 @@
 }
 
 @layer base {
+  /* First paint: only the hero is laid out; lib/slices.ts brings in the rest, one section per idle moment. */
+  html.cut :is(main > section:not(#home), footer):not([data-laid]) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 100svh;
+  }
   :root {
     color-scheme: dark;
-    --hdr: 72px;
+    --hdr: 4.5rem;
   }
-  @media (width < 48rem) {
+  @media (width < 48rem) or ((orientation: landscape) and (height < 30rem)) {
     :root {
-      --hdr: 56px;
+      --hdr: 3.5rem;
     }
   }
 
   html {
+    /* Big screens: sizes are in rem, so the whole interface scales up with the window like a game client does.
+       It takes 60 % of the growth past 1536 px wide (and 800 px high), 1.5x at most; smaller windows keep the reader's own text size. */
+    font-size: calc(100% + clamp(0px, (min(100vw / 96, 100vh / 50) - 16px) * 0.6, 8px));
     background: var(--color-ink-950);
     scroll-padding-top: var(--hdr);
     scrollbar-gutter: stable;
@@ -49,6 +57,13 @@
   /* Placeholder while a lazy section loads (App.tsx): holds its place so anchors still land. */
   .hx-hold {
     min-height: 100svh;
+  }
+  .hx-lost {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1.25rem;
+    text-align: center;
   }
 
   ::selection {
@@ -101,19 +116,64 @@
     }
   }
 
-  /* Reveal gate (spec §8). Without JS nothing is hidden. With JS, [data-reveal] waits for its reveal;
-     a component that arms a reveal sets data-reveal="armed" (no failsafe: JS owns it from there),
+  /* Reveal gate (spec §8). Without JS, or under reduced motion, nothing is hidden. Otherwise [data-reveal] waits for
+     its reveal; a component that arms a reveal sets data-reveal="armed" (no failsafe: JS owns it from there),
      the reveal sets "done". If JS dies before arming, the failsafe shows the content after 3 s. */
-  html.js [data-reveal=''],
   [data-reveal='armed'] {
     opacity: 0;
   }
-  html.js [data-reveal=''] {
-    animation: hx-failsafe 1ms 3s both;
+  @media (prefers-reduced-motion: no-preference) {
+    html.js [data-reveal=''] {
+      opacity: 0;
+      animation: hx-failsafe 1ms 3s both;
+    }
   }
   @keyframes hx-failsafe {
     to {
       opacity: 1;
+    }
+  }
+
+  /* Paper and "save as PDF": dark ink on white, everything shown, no controls. */
+  @media print {
+    :root {
+      --color-ink-950: #fff;
+      --color-ink-900: #fff;
+      --color-ink-800: #fff;
+      --color-ink-700: #fff;
+      --color-gold-50: #111;
+      --color-gold-200: #6b4d12;
+      --color-gold-300: #6b4d12;
+      --color-gold-500: #b59a63;
+      --color-gold-700: #d8cbb0;
+      --color-teal-100: #06404f;
+      --color-teal-300: #0a5f7e;
+      --color-teal-900: #fff;
+      --color-stone-200: #222;
+      --color-stone-400: #444;
+      --hdr: 0px;
+    }
+    html.js [data-reveal],
+    [data-reveal] {
+      opacity: 1 !important;
+    }
+    .hx-gold-text {
+      background: none !important;
+      color: var(--color-gold-200);
+    }
+    :is(#ld, .hx-skip, .hx-header, .hx-stage, .hx-cue, .hx-hero-section__pause, .hx-hero-section__core, .hx-hero-section__ctas, .hx-toasts) {
+      display: none !important;
+    }
+    .hx-hero-section {
+      min-height: 0 !important;
+      padding: 0 !important;
+    }
+    .hx-section {
+      padding: 1.5rem 0 !important;
+    }
+    section,
+    li {
+      break-inside: avoid;
     }
   }
 

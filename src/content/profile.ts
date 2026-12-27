@@ -18,7 +18,7 @@ export interface Profile {
   photoZoom?: number
   socials: Social[]
   cvUrl?: string
-  /** One main per lane, by tech id. Default: the most used tech of each lane (Core has no project data). */
+  /** One main per lane, by tech id. Default: the framework, database or language the shown projects use most. */
   mains: Record<Lane, string>
 }
 
@@ -26,7 +26,8 @@ export const profile: Profile = {
   name: 'Abdelmatine Sfar',
   title: ['Software Engineer', 'Full stack', 'Web & Mobile'],
   about: [
-    'I build web and mobile products end to end: Next.js and React on the front, Spring Boot and NestJS on the back, PostgreSQL, Redis and Supabase for data, and React Native for mobile. The work below includes online stores, a meeting planner, a car marketplace and brand sites.',
+    'I build web and mobile products end to end: Next.js and React on the front, NestJS and Spring Boot on the back, PostgreSQL and Redis for data, and Ionic with Angular for mobile.',
+    'The work below includes a medical equipment store in two languages, an olive oil shop in three, a meeting scheduler and a field sales app.',
   ],
   aboutIsPlaceholder: true,
   photo: '/assets/profile/foto-480.webp', // from foto.jpg by scripts/optimise-images.mjs
@@ -38,5 +39,5 @@ export const profile: Profile = {
     { id: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/abdou.sfar/' },
     { id: 'instagram', label: 'Instagram', url: 'https://www.instagram.com/abdelmatine_sfar/' },
   ],
-  mains: { frontend: 'nextjs', backend: 'spring-boot', data: 'postgresql', mobile: 'react-native', core: 'typescript' },
+  mains: { frontend: 'nextjs', backend: 'nestjs', data: 'postgresql', mobile: 'ionic', core: 'typescript' },
 }

@@ -7,15 +7,16 @@
   --tile: 4rem;
   --tile-gap: 1.375rem;
   --row: calc(var(--tile) + 1.4rem);
-  --cols: 6;
+  --cols: 8; /* 22 technologies: three rows, so the splash keeps its height */
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
+  grid-template:
+    'team timer title' 4.5rem
+    'team view pairs' minmax(0, 1fr)
+    'details deck skins' auto / var(--side) minmax(0, 1fr) var(--side);
   height: max(640px, calc(100svh - var(--hdr)));
   overflow: hidden;
-  border-block: 1px solid transparent;
-  border-image: var(--hx-hairline) 1;
 }
 .cs:focus {
   outline: none;
@@ -62,35 +63,87 @@
   opacity: 1;
 }
 
-/* ---------- columns ---------- */
-.cs-left,
-.cs-right,
-.cs-centre {
+/* ---------- LOCK IN across the screen (lockin.ts sets --fx-x/y, the middle of the splash) ---------- */
+.cs-strike {
+  z-index: 2;
+}
+.cs-strike > * {
+  position: absolute;
+  opacity: 0;
+}
+/* Dims the columns and leaves the splash lit. */
+.cs-dim {
+  inset: 0;
+  background: radial-gradient(circle at var(--fx-x) var(--fx-y), transparent 9rem, rgb(1 8 15 / 0.45) 24rem);
+}
+.cs-blade {
+  top: calc(var(--fx-y) - 1px);
+  height: 2px;
+}
+.cs-blade--l {
+  left: 0;
+  width: var(--fx-x);
+  background: linear-gradient(270deg, var(--color-gold-50), var(--color-gold-500));
+  transform-origin: 100% 50%;
+}
+.cs-blade--r {
+  left: var(--fx-x);
+  right: 0;
+  background: linear-gradient(90deg, var(--color-gold-50), var(--color-gold-500));
+  transform-origin: 0 50%;
+}
+.cs-shard {
+  left: calc(var(--fx-x) - 1.25rem);
+  top: calc(var(--fx-y) - 1px);
+  width: 2.5rem;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-gold-200));
+}
+
+/* ---------- areas ---------- */
+.cs-title,
+.cs-timer,
+.cs-view,
+.cs-deck,
+.cs-team,
+.cs-pairs,
+.cs-skins,
+.cs-details {
   position: relative;
   z-index: 1;
+  min-width: 0;
+}
+.cs-deck {
+  grid-area: deck;
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-.cs-left,
-.cs-right {
-  padding: 1.25rem 0;
-}
-.cs-centre {
   align-items: center;
 }
-/* Groups the grid and LOCK IN. No box on wide screens; on phones it bounds the sticky LOCK IN,
-   so the button only floats while the grid is on screen. */
-.cs-deck {
-  display: contents;
+/* The side panels hang from the top and the bottom of their column and may reach past their own row. */
+.cs-team {
+  grid-area: 1 / 1 / -1 / 2;
+  align-self: start;
+  padding-top: 1.25rem;
+}
+.cs-pairs {
+  grid-area: pairs;
+}
+.cs-details {
+  grid-area: 1 / 1 / -1 / 2;
+  align-self: end;
+}
+.cs-skins {
+  grid-area: 2 / 3 / -1 / 4;
+  align-self: end;
+  max-height: calc(100% - 21.5rem); /* what four pairs leave */
+  transition: opacity var(--duration-slower) var(--ease-glow);
 }
 .cs-colhead {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   margin: 0 1.25rem 0.25rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.5rem;
   letter-spacing: 0.2em;
@@ -113,7 +166,7 @@
 }
 .cs-mono {
   display: block;
-  padding: 0 0.04em;
+  padding: 0.1em 0.04em 0.24em; /* the text is clipped to this box: room for a Q's tail */
   background: linear-gradient(180deg, var(--color-gold-50) 15%, var(--color-gold-200) 55%, var(--color-gold-500)) 0 0 / 100% 100%;
   background-clip: text;
   color: transparent;
@@ -280,6 +333,9 @@
   text-overflow: ellipsis;
   color: var(--color-stone-200);
 }
+.cs-card__count::before {
+  content: '· ';
+}
 .cs-card__declare {
   display: none;
   color: var(--color-stone-200);
@@ -311,7 +367,7 @@
   --frame-fill: rgb(3 17 28 / 0.86);
   display: grid;
   gap: 0.75rem;
-  margin: auto 1rem 0 1.25rem;
+  margin: 0 1rem 1.25rem 1.25rem;
   padding: 1rem;
 }
 .cs-det__head {
@@ -352,7 +408,7 @@
   gap: 0.375rem;
   margin: 0;
   color: var(--color-gold-200);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1rem;
   letter-spacing: 0.16em;
@@ -364,7 +420,6 @@
   height: 0.875rem;
 }
 .cs-det__name {
-  overflow: hidden;
   margin: 0;
   color: var(--color-gold-50);
   font-family: var(--font-display);
@@ -372,9 +427,8 @@
   font-weight: 700;
   line-height: 1.4rem;
   letter-spacing: 0.06em;
-  text-overflow: ellipsis;
   text-transform: uppercase;
-  white-space: nowrap;
+  overflow-wrap: anywhere; /* enlarged text wraps, it is never cut */
 }
 .cs-det__stats {
   display: grid;
@@ -392,7 +446,7 @@
 }
 .cs-det__stats dt {
   color: var(--color-stone-200);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1rem;
   letter-spacing: 0.14em;
@@ -404,14 +458,19 @@
   font-size: 1.375rem;
   line-height: 1.75rem;
 }
+.cs-det__none {
+  margin: 0;
+  padding: 0.5rem 0;
+  border-block: 1px solid rgb(135 103 47 / 0.45);
+  color: var(--color-stone-200);
+  font-size: 0.875rem;
+  font-style: italic;
+  line-height: 1.25rem;
+}
 .cs-det__blurb {
-  display: -webkit-box;
-  overflow: hidden;
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
 }
 .cs-det__link {
   display: inline-flex;
@@ -423,12 +482,11 @@
 
 /* ---------- timer (centre, top) ---------- */
 .cs-timer {
+  grid-area: timer;
+  z-index: 3; /* over LOCK IN's dim layer */
   display: grid;
-  flex: none;
   justify-items: center;
   align-content: start;
-  width: 100%;
-  height: 4.5rem;
   padding-top: 0.625rem;
   text-shadow: 0 0 6px rgb(1 8 15 / 0.8);
 }
@@ -487,6 +545,7 @@
 }
 .cs-num {
   width: 4.5rem;
+  height: 2.25rem;
   color: var(--color-gold-50);
   font-family: var(--font-display);
   font-size: 1.875rem;
@@ -495,24 +554,24 @@
   font-variant-numeric: tabular-nums lining-nums;
   text-align: center;
 }
-.cs-num__inf {
-  display: inline-block;
-  width: 2.25rem;
-  height: 1.125rem;
-  color: var(--color-gold-200);
-  vertical-align: middle;
+/* Idle: a gem between two hairlines, so the line still reads as a timer at rest. */
+.cs-num__gem {
+  display: block;
+  height: 100%;
+  background:
+    var(--hx-gem) center / 13px no-repeat,
+    linear-gradient(90deg, var(--color-gold-500), transparent) 0 50% / calc(50% - 0.875rem) 1px no-repeat,
+    linear-gradient(270deg, var(--color-gold-500), transparent) 100% 50% / calc(50% - 0.875rem) 1px no-repeat;
 }
 .cs-timer:not([data-counting]) .cs-num__v,
-.cs-timer[data-counting] .cs-num__inf {
+.cs-timer[data-counting] .cs-num__gem {
   display: none;
 }
 
 /* ---------- splash: the 3D anchor ---------- */
 .cs-view {
-  position: relative;
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: 10rem;
+  grid-area: view;
+  min-height: 0;
 }
 /* The 3D anchor: the stage centres its scene here; the mark floats a little above the middle. */
 .cs-stage {
@@ -533,8 +592,7 @@
 }
 .cs-flash {
   width: min(100cqh, 34rem);
-  background: radial-gradient(closest-side, #fff, rgb(211 250 246 / 0.55) 45%, transparent 75%);
-  mix-blend-mode: screen;
+  background: radial-gradient(closest-side, transparent 42%, rgb(from var(--color-teal-300) r g b / 0.7) 62%, transparent); /* hollow: the mark keeps its colours */
 }
 .cs-burst {
   width: min(64cqh, 22rem);
@@ -643,7 +701,8 @@
   inset: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 0.5rem 0.25rem 0;
+  padding: 0.5rem 0.25rem 1.25rem;
+  mask: linear-gradient(#000 calc(100% - 1.5rem), transparent); /* more below */
 }
 
 .cs-gridhead {
@@ -708,7 +767,7 @@
 .cs-count {
   margin: 0;
   color: var(--color-stone-200);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1rem;
   letter-spacing: 0.14em;
@@ -830,7 +889,7 @@
   background: rgb(1 8 15 / 0.85);
   box-shadow: inset 0 0 0 1px var(--color-gold-500);
   color: var(--color-gold-50);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -895,13 +954,13 @@
   scale: 0.97;
 }
 .cs-tile__name {
-  overflow: hidden;
+  position: relative;
+  width: max-content;
   max-width: calc(var(--tile) + var(--tile-gap) - 0.25rem);
   color: var(--color-stone-200);
   font-size: 0.75rem;
   line-height: 0.875rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: center;
   transition: color var(--duration-slower) var(--ease-glow);
 }
 .cs-tile:is(:focus-visible, [aria-pressed='true']) .cs-tile__name {
@@ -909,10 +968,11 @@
 }
 .cs-tile[data-main] .cs-tile__name::before {
   content: '';
-  display: inline-block;
+  position: absolute;
+  right: calc(100% + 0.25rem);
+  top: 0.3125rem;
   width: 5px;
   height: 5px;
-  margin: 0 0.3rem 0.125rem 0;
   rotate: 45deg;
   background: var(--color-gold-200);
   box-shadow: 0 0 4px rgb(209 180 124 / 0.8);
@@ -935,6 +995,9 @@
   font-size: 0.875rem;
   font-style: italic;
   text-align: center;
+}
+.cs-sheet > .cs-empty {
+  margin-top: 1.5rem;
 }
 .cs-pick > .cs-empty {
   position: absolute;
@@ -967,27 +1030,32 @@
 }
 .cs-builds {
   display: grid;
-  gap: 0.375rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: 0.5rem;
   margin: 0.625rem 0;
   padding: 0;
   list-style: none;
 }
 .cs-build {
   display: grid;
-  grid-template-columns: minmax(7rem, 9rem) 1fr;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.375rem 0.625rem;
+  align-content: start;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.25rem 0.25rem 0.625rem;
   background: rgb(10 27 39 / 0.7);
   box-shadow: inset 0 0 0 1px rgb(74 57 24 / 0.9);
 }
-.cs-build__name {
-  color: var(--color-gold-50);
-  font-family: var(--font-display);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.cs-sheet:not([inert]) .cs-build {
+  animation: cs-rise var(--duration-slower) var(--ease-settle) calc(var(--i) * 60ms) backwards;
+}
+@keyframes cs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.cs-build .cs-chips {
+  padding-inline: 0.5rem;
 }
 .cs-chips {
   display: flex;
@@ -1032,8 +1100,7 @@
   box-shadow: none;
 }
 @media (hover: hover) {
-  .cs-chip:not([aria-current]):hover,
-  .cs-build__name:hover {
+  .cs-chip:not([aria-current]):hover {
     color: #fff;
     transition-duration: var(--duration-fast);
   }
@@ -1065,28 +1132,13 @@
   min-width: 11.5rem;
 }
 
-/* ---------- right column: paired with (mirrored cards, teal ring) ---------- */
-.cs-right .cs-colhead {
-  flex-direction: row-reverse;
-}
-.cs-right .cs-colhead::after {
-  background: linear-gradient(270deg, rgb(135 103 47 / 0.8), transparent);
-}
-.cs-card--pair + .cs-card--pair::before {
-  left: auto;
-  right: 0;
-  background: linear-gradient(270deg, rgb(135 103 47 / 0.7), rgb(135 103 47 / 0.2) 55%, transparent);
-}
+/* ---------- right column: paired with (teal ring; mirrored on wide screens) ---------- */
 .cs-card--pair .cs-card__btn {
-  flex-direction: row-reverse;
   height: 4.25rem;
-  padding: 0 0 0 1rem;
-  text-align: right;
 }
 .cs-card--pair .cs-card__pt {
   width: 3.125rem;
   height: 3.125rem;
-  margin: 0 1.25rem 0 0;
 }
 .cs-card--pair .cs-card__ring {
   background: conic-gradient(
@@ -1102,55 +1154,54 @@
     var(--color-teal-700)
   );
 }
-.cs-card--pair .cs-card__txt {
-  justify-items: end;
-}
-.cs-card--pair .cs-card__sub {
-  justify-content: flex-end;
-}
-.cs-pairs {
-  margin-top: 0.5rem;
-}
-.cs-pairs__none {
-  margin: 0.5rem 1.25rem;
-  text-align: right;
+@media (width >= 68.75rem) {
+  .cs-pairs .cs-colhead {
+    flex-direction: row-reverse;
+  }
+  .cs-pairs .cs-colhead::after {
+    background: linear-gradient(270deg, rgb(135 103 47 / 0.8), transparent);
+  }
+  .cs-card--pair + .cs-card--pair::before {
+    left: auto;
+    right: 0;
+    background: linear-gradient(270deg, rgb(135 103 47 / 0.7), rgb(135 103 47 / 0.2) 55%, transparent);
+  }
+  .cs-card--pair .cs-card__btn {
+    flex-direction: row-reverse;
+    padding: 0 0 0 1rem;
+    text-align: right;
+  }
+  .cs-card--pair .cs-card__pt {
+    margin: 0 1.25rem 0 0;
+  }
+  .cs-card--pair .cs-card__txt {
+    justify-items: end;
+  }
+  .cs-card--pair .cs-card__sub {
+    justify-content: flex-end;
+  }
 }
 
 /* ---------- right column: title + projects ("skins") ---------- */
 .cs-title {
-  display: grid;
-  align-content: center;
-  justify-items: end;
-  gap: 0.125rem;
-  min-height: 3.25rem;
-  padding: 0 1.25rem;
-  text-align: right;
-}
-.cs-title h2 {
+  grid-area: title;
+  align-self: center;
   margin: 0;
+  padding: 0 1.25rem;
   color: var(--color-gold-300);
   font-family: var(--font-display);
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 600;
-  line-height: 1.25rem;
+  line-height: 1.5rem;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.cs-title p {
-  margin: 0;
-  color: var(--color-stone-200);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1rem;
-  letter-spacing: 0.16em;
+  text-align: right;
   text-transform: uppercase;
 }
 .cs-skins {
   --frame-fill: rgb(3 17 28 / 0.86);
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  margin: auto 1.25rem 0 1rem;
+  margin: 0 1.25rem 1.25rem 1rem;
   padding: 1rem;
 }
 .cs-skins__head {
@@ -1185,9 +1236,6 @@
   overflow: auto;
   overscroll-behavior: contain;
   list-style: none;
-}
-.cs-skins > .cs-empty {
-  padding: 1.5rem 0 0.5rem;
 }
 .cs-skin {
   display: flex;
@@ -1225,23 +1273,17 @@
   min-width: 0;
 }
 .cs-skin__txt b {
-  overflow: hidden;
   color: var(--color-gold-50);
   font-family: var(--font-display);
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.25rem;
   letter-spacing: 0.06em;
-  text-overflow: ellipsis;
   text-transform: uppercase;
-  white-space: nowrap;
 }
 .cs-skin__txt small {
-  overflow: hidden;
   font-size: 0.8125rem;
   line-height: 1.125rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .cs-skin__go {
   width: 1rem;
@@ -1265,10 +1307,7 @@
 /* ---------- phase banner ---------- */
 .cs-banner {
   position: absolute;
-  z-index: 5;
-  left: 0;
-  right: 0;
-  top: 40%;
+  inset: 41% 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1318,12 +1357,30 @@
     0 0 14px rgb(211 250 246 / 0.9);
 }
 
-/* ---------- short desktops: smaller tiles keep the splash readable ---------- */
-@media (width >= 68.75rem) and (height < 50rem) {
+/* ---------- wide screens by room: smaller tiles keep the splash readable, two rows on big ones ---------- */
+@media (width >= 68.75rem) and (width < 77.5rem) {
+  .cs {
+    --tile: 3.25rem;
+    --tile-gap: 1rem;
+    --row: calc(var(--tile) + 2.3rem); /* long names take two lines */
+  }
+}
+@media (width >= 77.5rem) and (height < 50rem) {
   .cs {
     --tile: 3.5rem;
     --tile-gap: 1.25rem;
   }
+}
+@media (width >= 68.75rem) {
+  .cs-skins[data-away] {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity var(--duration-base) var(--ease-in),
+      visibility 0s linear var(--duration-base);
+  }
+}
+@media (width >= 68.75rem) and (height < 50rem) {
   .cs-card__btn {
     height: 4rem;
   }
@@ -1333,99 +1390,42 @@
   .cs-card--pair:nth-child(n + 4) {
     display: none;
   }
+  .cs-skins {
+    max-height: calc(100% - 15.25rem);
+  }
   .cs-details {
     gap: 0.5rem;
     padding: 0.75rem 1rem;
   }
+}
+@media (width >= 68.75rem) and (height < 44rem) {
   .cs-det__blurb {
     -webkit-line-clamp: 2;
   }
 }
+@media (width >= 116rem) and (height >= 50rem) {
+  .cs {
+    --cols: 11;
+    --tile-gap: 1.25rem;
+    --tile: min(5rem, (100vw - 2 * var(--side) - 15rem) / 11); /* 11 across whatever the root size */
+  }
+  .cs-tile__name {
+    font-size: 0.8125rem;
+  }
+}
 
-/* ---------- stacked (< 1100 px): one column, tuned for 390 px ---------- */
+/* ---------- below 1100 px: areas in reading order, two columns on tablets, one on phones ---------- */
 @media (width < 68.75rem) {
   .cs {
-    --tile: 4.25rem;
+    --tile: 4rem;
     --tile-gap: 0.75rem;
-    display: flex;
-    flex-direction: column;
+    --cols: 4;
     height: auto;
     overflow: clip;
-    padding: 0.5rem 1rem 1.75rem;
-  }
-  .cs-left,
-  .cs-right,
-  .cs-centre {
-    display: contents;
+    padding: 0.5rem 1.5rem 1.75rem;
   }
   .cs-glow {
     background: radial-gradient(80% 30% at 50% 102%, rgb(135 103 47 / 0.14), transparent 72%); /* the side fades would dim the canvas here */
-  }
-  .cs-team,
-  .cs-timer,
-  .cs-view,
-  .cs-box,
-  .cs-lock,
-  .cs-skins,
-  .cs-pairs,
-  .cs-details {
-    position: relative;
-    z-index: 1;
-  }
-  .cs-timer {
-    order: 1;
-    height: auto;
-    padding: 0.25rem 0 0.5rem;
-  }
-  .cs-team {
-    order: 2;
-  }
-  .cs-view {
-    order: 3;
-    flex: none;
-    width: 100%;
-    max-width: 35rem;
-    aspect-ratio: 1;
-    max-height: 62svh;
-    min-height: 0;
-    margin: 0.5rem auto 0;
-    box-shadow: inset 0 0 0 1px rgb(135 103 47 / 0.35);
-  }
-  .cs-box {
-    order: 4;
-    width: 100%;
-    max-width: 35rem;
-    margin-inline: auto;
-  }
-  .cs-lock {
-    order: 5;
-    margin-inline: auto;
-  }
-  .cs-skins {
-    order: 6;
-  }
-  .cs-pairs {
-    order: 7;
-  }
-  .cs-details {
-    order: 8;
-  }
-  .cs-skins,
-  .cs-pairs,
-  .cs-details {
-    width: 100%;
-    max-width: 35rem;
-    margin: 1.5rem auto 0;
-  }
-  .cs-pairs .cs-cards {
-    grid-template-columns: 1fr 1fr;
-    column-gap: 1rem;
-  }
-  .cs-card--pair:nth-child(2)::before {
-    display: none;
-  }
-  .cs-pairs__none {
-    margin: 0.5rem 0;
   }
   .cs-title {
     position: absolute;
@@ -1435,13 +1435,47 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  .cs-timer {
+    height: auto;
+    padding: 0.25rem 0 0.5rem;
+  }
+  .cs-team {
+    grid-area: team;
+    padding: 0;
+  }
+  .cs-details {
+    grid-area: details;
+    align-self: start;
+  }
+  .cs-skins {
+    grid-area: skins;
+    align-self: start;
+    max-height: none;
+  }
+  .cs-team,
+  .cs-pairs,
+  .cs-skins,
+  .cs-details {
+    margin: 1.5rem 0 0;
+  }
   .cs-colhead {
     margin: 0 0 0.25rem;
   }
+  .cs-view {
+    box-shadow: inset 0 0 0 1px rgb(135 103 47 / 0.35);
+  }
+  .cs-stage {
+    inset: 0 0 4.25rem; /* the nameplate docks under the pedestal */
+  }
+  .cs-poster {
+    width: min(62cqw, 72cqh);
+  }
   .cs-plate {
     left: 50%;
-    bottom: 0.75rem;
+    bottom: 0.5rem;
     justify-items: center;
+    width: max-content;
+    max-width: 100%;
     padding: 0;
     translate: -50% 0;
     text-align: center;
@@ -1451,13 +1485,7 @@
     display: none;
   }
   .cs-plate__name {
-    font-size: 1.5rem;
-  }
-  .cs-stage {
-    inset: 0 0 24%; /* the nameplate docks under the pedestal */
-  }
-  .cs-poster {
-    width: min(52cqw, 62cqh);
+    font-size: 1.375rem;
   }
   .cs-banner::before {
     width: 100%;
@@ -1469,89 +1497,42 @@
     font-size: 1.25rem;
     letter-spacing: 0.14em;
   }
-}
-@media (48rem <= width < 68.75rem) {
-  .cs-cards {
-    grid-template-columns: 1fr 1fr;
-    column-gap: 1.25rem;
-  }
-  .cs-card:nth-child(2)::before {
-    display: none;
-  }
-}
-@media (width < 48rem) {
-  .cs {
-    --cols: 4;
-  }
-  .cs-msg {
-    font-size: 1rem;
-    line-height: 1.5rem;
-  }
-  .cs-timer__row {
-    width: 100%;
-  }
-  .cs-wire {
-    display: none;
-  }
-  .cs-bar {
-    flex: 1;
-    width: auto;
-  }
-  .cs-num {
-    width: 3.5rem;
-    font-size: 1.5rem;
-  }
+  /* The five mains as cards: the crest over its label, so no name is cut. */
   .cs-team .cs-cards {
-    display: flex;
-    justify-content: space-between;
+    grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr)); /* five from 320 px up; enlarged text gets rows */
   }
   .cs-team .cs-card + .cs-card::before,
-  .cs-team :is(.cs-card__bar, .cs-card__name, .cs-card__count) {
+  .cs-team .cs-card__bar {
     display: none;
   }
   .cs-team .cs-card__btn {
     flex-direction: column;
     gap: 0.375rem;
-    width: 3.75rem;
     height: auto;
-    padding: 0.375rem 0 0;
+    padding: 0.375rem 0;
   }
   .cs-team .cs-card__pt {
-    width: 3.25rem;
-    height: 3.25rem;
     margin: 0;
   }
   .cs-team .cs-card__txt {
     justify-items: center;
+    max-width: 100%;
+    text-align: center;
   }
-  .cs-team .cs-card__sub {
-    gap: 0.25rem;
-    font-size: 0.6875rem;
+  .cs-team .cs-card__name {
     letter-spacing: 0.04em;
   }
-  .cs-team .cs-card__btn[aria-pressed='true'] .cs-card__sub {
-    color: var(--color-gold-50);
-  }
-  .cs-card--pair .cs-card__btn {
-    height: 3.75rem;
-    padding-left: 0.25rem;
-  }
-  .cs-card--pair .cs-card__pt {
-    width: 2.75rem;
-    height: 2.75rem;
-    margin-right: 0.5rem;
-  }
-  .cs-card--pair .cs-card__name {
-    font-size: 0.75rem;
-  }
-  .cs-card--pair .cs-card__lane,
-  .cs-card--pair .cs-glyph {
+  .cs-team .cs-card__count {
     display: none;
+  }
+  .cs-box {
+    width: 100%;
   }
   .cs-gridhead {
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.5rem 0.75rem;
     height: auto;
+    margin-top: 0;
     padding-bottom: 0.5rem;
   }
   .cs-filters {
@@ -1563,36 +1544,207 @@
     height: 2.75rem;
   }
   .cs-search {
-    order: 2;
-    width: 100%;
-    height: 2.5rem;
+    flex: 1;
+    height: 2.75rem;
     margin: 0;
   }
   .cs-count {
-    order: 3;
+    order: 1;
   }
   .cs-grid {
-    justify-content: space-between;
+    grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr));
+    justify-items: center;
     row-gap: 0.5rem;
+  }
+  .cs-tile__name {
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
   .cs-pick > .cs-empty {
     top: 8.5rem;
   }
-  .cs-build {
-    grid-template-columns: 1fr;
-    gap: 0.375rem;
-  }
+}
+/* Tablets: the button docks under the splash, beside the tiles. */
+@media (48rem <= width < 68.75rem) {
   .cs-deck {
-    display: block;
+    display: contents;
+  }
+  .cs {
+    grid-template: 'timer timer' auto 'view box' minmax(18rem, auto) 'lock box' 4.25rem 'team team' auto 'pairs skins' auto 'details skins' 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+  }
+  .cs-box {
+    grid-area: box;
+    z-index: 1;
+  }
+  .cs-lock {
+    grid-area: lock;
+    z-index: 1;
     width: 100%;
+    margin: 0.75rem 0 0;
+  }
+}
+/* The anchor stays square: the pedestal scales with its height and would leave a narrow frame. */
+@media (48rem <= width < 68.75rem) {
+  .cs-stage {
+    inset: calc(50% - 2.125rem) 0 auto;
+    margin-inline: auto;
+    aspect-ratio: 1;
+    max-height: calc(100% - 4.25rem);
+    translate: 0 -50%;
+  }
+  .cs-card--pair .cs-glyph {
+    order: -1;
+  }
+}
+/* Landscape tablets: filters and search on one line, so the mains fit on the same screen. */
+@media (60rem <= width < 68.75rem) {
+  .cs {
+    --cols: 6;
+  }
+  .cs-gridhead {
+    flex-wrap: nowrap;
+  }
+  .cs-filters {
+    width: auto;
+  }
+  .cs-count {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .cs-team {
+    margin-top: 1rem;
+  }
+}
+/* Phones: prompt, splash, filters and the first tiles share one screen. */
+@media (width < 48rem) {
+  .cs {
+    grid-template: 'timer' auto 'view' auto 'deck' auto 'team' auto 'pairs' auto 'details' auto / minmax(0, 1fr);
+    padding-inline: 1rem;
+  }
+  .cs-timer {
+    padding: 0 0 0.25rem;
+  }
+  .cs-msg {
+    font-size: min(1rem, 4.4vw); /* the prompt on one line down to 320 px */
+    line-height: 1.5rem;
+  }
+  .cs-timer__row {
+    width: 100%;
+    height: 1.5rem;
+  }
+  .cs-wire {
+    display: none;
+  }
+  .cs-bar {
+    flex: 1;
+    width: auto;
+  }
+  .cs-num {
+    width: 3.5rem;
+    font-size: 1.25rem;
+    height: 1.5rem;
+    line-height: 1.5rem;
+  }
+  .cs-view {
+    height: max(34svh, 11rem);
+    margin-bottom: 0.25rem;
+  }
+  .cs-stage {
+    inset: 0 0 3.25rem;
+  }
+  .cs-plate {
+    bottom: 0.25rem;
+  }
+  .cs-plate__name {
+    font-size: 1.125rem;
+  }
+  .cs-plate__count,
+  .cs-skins {
+    display: none; /* the build sheet lists the same projects */
+  }
+  .cs-team .cs-card__name,
+  .cs-team .cs-card__sub .cs-glyph {
+    display: none;
+  }
+  .cs-team .cs-card__pt {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+  .cs-team .cs-card__sub {
+    letter-spacing: 0.02em;
+  }
+  .cs-team .cs-card__btn[aria-pressed='true'] .cs-card__sub {
+    color: var(--color-gold-50);
+  }
+  .cs-pairs .cs-cards {
+    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+    column-gap: 1rem;
+  }
+  .cs-card--pair:nth-child(2)::before {
+    display: none;
+  }
+  .cs-card--pair .cs-card__btn {
+    height: 3.75rem;
+    padding-right: 0;
+  }
+  .cs-card--pair .cs-card__pt {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-left: 0.25rem;
+  }
+  .cs-card--pair .cs-card__name {
+    font-size: 0.8125rem;
+    letter-spacing: 0.04em;
+  }
+  .cs-card--pair :is(.cs-card__lane, .cs-glyph),
+  .cs-team .cs-card .cs-card__declare {
+    display: none;
+  }
+  .cs-card--pair .cs-card__count::before {
+    content: none;
+  }
+  .cs-team .cs-card .cs-card__lane {
+    display: inline;
+  }
+  .cs-grid {
+    min-height: calc(3 * var(--row) + 1.75rem);
+  }
+  /* The open one sets the height, so the build sheet never scrolls inside the page. */
+  .cs-sheet {
+    position: static;
+    mask: none;
+    min-height: calc(3 * var(--row) + 8.5rem);
+    padding-inline: 0;
+  }
+  .cs-pick[inert],
+  .cs-sheet[inert] {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .cs-lock {
+    width: 100%;
+    height: 4rem;
+  }
+  .cs-lock__wire {
+    display: none;
+  }
+}
+/* LOCK IN floats while the tiles scroll by. It keeps --float below the deck's top (the margins cancel
+   out), so it never sits on the filters, the search or the first row; short screens keep it in place. */
+@media (width < 48rem) and (height >= 32rem) {
+  .cs {
+    --float: 13.5rem;
+  }
+  .cs-box {
+    margin-bottom: calc(-1 * var(--float));
   }
   .cs-lock {
     position: sticky;
-    bottom: max(1rem, env(safe-area-inset-bottom));
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
     z-index: 3;
-    width: 100%;
-    height: 4rem;
-    margin-top: 0.75rem;
+    margin-top: calc(var(--float) + 0.75rem);
   }
   .cs-lock::before {
     content: '';
@@ -1601,7 +1753,80 @@
     z-index: -1;
     background: linear-gradient(transparent, rgb(1 8 15 / 0.92) 45%);
   }
-  .cs-lock__wire {
+  .cs-lock:has([aria-disabled]) {
+    position: relative; /* locked: nothing left to press, so it stays out of the sheet's way */
+    bottom: auto;
+  }
+  .cs-lock:has([aria-disabled])::before {
+    content: none;
+  }
+  .cs-tile,
+  .cs-skin,
+  .cs-chip {
+    scroll-margin-bottom: 5.5rem;
+  }
+}
+
+/* ---------- touch: 44 px targets, and 16 px in the search field so phones do not zoom in ---------- */
+@media (pointer: coarse) {
+  .cs-filter {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .cs-gridhead {
+    min-height: 2.875rem;
+    height: auto;
+  }
+  .cs-search {
+    height: 2.75rem;
+  }
+  .cs-search input {
+    font-size: 1rem;
+  }
+  .cs-chip {
+    min-height: 2rem;
+    padding-inline: 0.625rem;
+  }
+  .cs-det__link {
+    min-height: 2.75rem;
+  }
+}
+
+/* ---------- forced colours: shadows, gradients and backgrounds are gone, so real edges say it ---------- */
+@media (forced-colors: active) {
+  .cs {
+    background: Canvas; /* covers the 3D canvas, so system text is never on a dark picture; the 2D mark stands in */
+  }
+  .cs-stage[data-stage='ready'] .cs-poster {
+    opacity: 1;
+  }
+  .cs-fx,
+  .cs-lock::before {
     display: none;
+  }
+  :is(.cs-tile__pic, .cs-card__pt, .cs-build, .cs-chip, .cs-skin, .cs-poster, .cs-search input) {
+    border: 1px solid CanvasText;
+  }
+  .cs-mono {
+    background: none;
+    color: CanvasText;
+  }
+  .cs-mark:not(.cs-mono) {
+    forced-color-adjust: none;
+    background: var(--color-ink-950); /* the logos are drawn for a dark ground, one of them in white */
+  }
+  .cs-lockbtn {
+    background: Canvas;
+  }
+  .cs-tile[aria-pressed='true'] .cs-tile__pic,
+  .cs-card__btn[aria-pressed='true'] .cs-card__pt,
+  .cs-filter:has(:checked),
+  .cs-chip[aria-current] {
+    outline: 3px solid Highlight;
+    outline-offset: 1px;
+  }
+  .cs-tile:focus-visible .cs-tile__pic {
+    outline: 3px solid CanvasText;
+    outline-offset: 5px;
   }
 }

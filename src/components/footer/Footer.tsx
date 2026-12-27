@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { profile } from '../../content/profile'
+import { useClientValue } from '../../lib/hydrated'
 import { Divider } from '../ui/Divider'
 import { Icon } from '../ui/Icon'
 import { CreditsDialog } from './CreditsDialog'
 import { NOTICE_FAN, NOTICE_SHORT } from './notice'
 
-const year = new Date().getFullYear()
+const thisYear = () => new Date().getFullYear()
 
 export function Footer() {
   const [credits, setCredits] = useState(false)
+  const year = useClientValue(thisYear, __BUILD_YEAR__)
   return (
     <footer className="hx-footer">
       <Divider short />

@@ -18,7 +18,7 @@
   --color-teal-700: #0a5f7e;
   --color-teal-900: #08313f;
   --color-stone-200: #aba592;
-  --color-stone-400: #7f7a6c;
+  --color-stone-400: #8f8a7a; /* 5:1 on ink-800: placeholders and small print stay readable */
   --color-stone-600: #45443f;
   --color-ruby-400: #de4b60;
   --color-jade-400: #3ccb86;
@@ -28,7 +28,7 @@
   --default-font-family: var(--font-body);
 
   --text-*: initial;
-  --text-hero: clamp(2.75rem, 8vw, 7rem);
+  --text-hero: clamp(3.25rem, 5.65vw, 9rem);
   --text-hero--line-height: 0.95;
   --text-h2: clamp(1.875rem, 4vw, 2.75rem);
   --text-h2--line-height: 1.05;

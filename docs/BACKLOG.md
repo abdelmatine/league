@@ -6,6 +6,23 @@ This file is the tracker. Every piece of remaining work is a task sized for **on
 
 ## Next up
 
+**Season 2 is built, reviewed and tested** (request of 2026-12-26, "go full in"). It went out as one commit on the branch `season-2`, with a pull request; the owner decides on the merge. What changed: `docs/CHECKPOINT.md` → State on 2026-12-27. Why: `docs/DECISIONS.md` → Season 2 and Project facts.
+
+Checks on the final build (2026-12-27): lint, types and 83 unit tests pass; browser suite 93 passed, 13 skipped, 0 failed; contact form with fake keys 8 passed. A fresh review gave 11 findings, all settled.
+
+Open for the owner:
+1. Merge the pull request (Vercel then deploys `main`), after a look at the preview on a real phone.
+2. Did Vehicool or Zinine Gym ever have a Spring Boot back end? Their code shows none, so Spring Boot counts no project now.
+
+Decided on 2026-12-27: the site shows the screens of Sam Médicale and Mondas Öl; lines about private projects stay general.
+
+Known limits:
+- The first scroll on a very first visit can stall for up to half a second while Chrome compiles its paint shaders; the second pass is smooth. The live site does the same.
+- Not tested: Safari, Firefox, real phones, screen readers. HIGH tier on a strong graphics card.
+- Dust behind Projects and Contact was dropped.
+
+The list below predates Season 2.
+
 **The rebuild is live** (PR #4 merged 2026-11-22, https://abdelmatine.vercel.app). No buildable task is left. What remains needs the owner:
 
 1. **Contact sending:** create an EmailJS service and template (fields `from_name`, `from_email`, `message`; Reply-To `{{from_email}}`; allow the site's domains), then set `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, `VITE_EMAILJS_PUBLIC_KEY` in Vercel (Production and Preview) and redeploy.

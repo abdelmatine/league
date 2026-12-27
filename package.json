@@ -8,11 +8,11 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/prerender.mjs",
     "lint": "oxlint",
     "test": "vitest run --passWithNoTests",
     "check": "oxlint && tsc -b && vitest run --passWithNoTests",
-    "vercel-build": "npm run check && vite build",
+    "vercel-build": "npm run check && vite build && node scripts/prerender.mjs",
     "e2e": "playwright test",
     "preview": "vite preview"
   },

@@ -25,4 +25,4 @@ export const playStore = {
   },
 }
 
-export const usePlayState = () => useSyncExternalStore(playStore.subscribe, playStore.get, playStore.get)
+export const usePlayState = () => useSyncExternalStore(playStore.subscribe, playStore.get, () => initialPlayState)

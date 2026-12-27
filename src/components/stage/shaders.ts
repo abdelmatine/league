@@ -46,7 +46,8 @@ export const PLANE_VERT = /* glsl */ `
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }`
 
-/** Energy sphere: a slow fbm wobble, then domain-warped fbm folded into bright filaments. */
+/** Energy sphere: a slow fbm wobble, then two layers of domain-warped fbm folded into fine filaments
+ *  over a white-hot heart. Additive, so nothing in it can be darker than what is behind. */
 export const ENERGY_VERT = /* glsl */ `
   ${NOISE}
   uniform float uTime;
@@ -67,38 +68,37 @@ export const ENERGY_FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uIntensity;
   uniform float uVein;
-  uniform vec3 uDeep;
   uniform vec3 uTeal;
   uniform vec3 uHot;
   varying vec3 vPos;
   varying vec3 vN;
   varying vec3 vV;
+  float ridge(float v, float sharp) { return pow(1.0 - abs(2.0 * v - 1.0), sharp); } // fbm clusters near .5: a sharp ridge keeps the lines thin
   void main() {
-    vec3 p = vPos * 3.0;
+    vec3 p = vPos * 3.2;
     #if WARP == 3
     vec3 q = vec3(fbm(p + uTime * 0.15), fbm(p + 5.2), fbm(p - 3.7 + uTime * 0.1));
     #else
     vec3 q = vec3(fbm(p + uTime * 0.15));
     #endif
-    float v = fbm(p + 2.0 * q);
-    float vein = pow(1.0 - abs(2.0 * v - 1.0), 12.0); // fbm clusters near .5: a sharp ridge keeps the veins thin
     float facing = abs(dot(normalize(vN), normalize(vV)));
-    vec3 col = mix(uDeep, uTeal, smoothstep(0.22, 0.75, v)) + uHot * vein * uVein + uTeal * pow(1.0 - facing, 2.0) * 1.5
-      + uHot * pow(facing, 4.0) * 0.8; // hot heart: pushes the middle over the bloom threshold
-    gl_FragColor = vec4(col * uIntensity, 1.0);
+    float veins = ridge(fbm(p + 2.0 * q), 14.0) + 0.6 * ridge(fbm(p * 1.7 - 1.6 * q + uTime * 0.12), 18.0);
+    vec3 col = uTeal * 0.55 + uHot * (pow(facing, 4.0) * 0.35 + veins * uVein);
+    float edge = smoothstep(0.05, 1.0, facing); // dissolves into the halo instead of ending in an outline
+    gl_FragColor = vec4(col * uIntensity, edge * edge);
     ${TAIL}
   }`
 
-/** Corona around the energy (drawn on back faces, additive): bright at the heart, gone before the silhouette. */
+/** Corona around the energy (drawn on back faces, additive): a gaussian from the heart, gone before the silhouette. */
 export const HALO_FRAG = /* glsl */ `
   uniform vec3 uColor;
-  uniform float uPower;
+  uniform float uFall;
   uniform float uIntensity;
   varying vec3 vN;
   varying vec3 vV;
   void main() {
     float d = abs(dot(normalize(vN), normalize(vV)));
-    gl_FragColor = vec4(uColor * uIntensity, pow(smoothstep(0.0, 0.8, d), uPower) * 0.5);
+    gl_FragColor = vec4(uColor * uIntensity, exp(-uFall * (1.0 - d * d)) * smoothstep(0.0, 0.6, d) * 0.5);
     ${TAIL}
   }`
 
@@ -116,26 +116,55 @@ export const GLASS_FRAG = /* glsl */ `
     float facing = clamp(dot(n, v), 0.0, 1.0);
     float edge = pow(1.0 - facing, 3.0);
     float spec = pow(max(dot(reflect(-v, n), normalize(vec3(-0.45, 0.75, 0.5))), 0.0), 60.0); // flat facets light up whole: keep it a glint
-    vec3 col = uTint * (0.3 + 0.7 * (1.0 - facing)) + uRim * edge + vec3(1.0, 0.96, 0.88) * spec * uSpec;
-    gl_FragColor = vec4(col, clamp(uOpacity * (0.35 + 0.65 * edge) + spec * 0.2, 0.0, 1.0));
+    vec3 col = uTint * (0.3 + 0.7 * (1.0 - facing)) + uRim * edge + uRim * spec * uSpec;
+    gl_FragColor = vec4(col, clamp(uOpacity * (0.35 + 0.65 * edge + spec * 0.3), 0.0, 1.0));
     ${TAIL}
   }`
 
-/** Gold without an environment map: reflection against a studio gradient, a hot horizon band and a teal rim. */
+/** Hex ring edges: each quad turns to the camera like a tube, never gets thinner than two pixels (it fades instead)
+ *  and is one pixel wider than the tube on each side, so the fragment shader can draw a smooth edge. */
+export const HEX_VERT = /* glsl */ `
+  uniform float uRadius;
+  uniform float uBuffer; // drawing buffer height in pixels
+  attribute vec3 aDir;
+  attribute float aSide;
+  varying float vS;
+  varying float vThin;
+  varying vec3 vSide;
+  varying vec3 vV;
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    float px = 2.0 * -mv.z / (projectionMatrix[1][1] * uBuffer); // one pixel in view units at this depth
+    float r = uRadius * length(modelViewMatrix[0].xyz);
+    float w = max(r, px);
+    vThin = r / w;
+    vSide = normalize(cross(mat3(modelViewMatrix) * aDir, -mv.xyz));
+    vS = aSide * (w + px) / w;
+    mv.xyz += vSide * aSide * (w + px);
+    vV = -mv.xyz;
+    gl_Position = projectionMatrix * mv;
+  }`
+
+/** Gold without an environment map: reflection against a studio gradient, a hot horizon band and a teal rim.
+ *  vS runs -1..1 across the tube: it gives the round normal and the antialiased edge. */
 export const GOLD_FRAG = /* glsl */ `
   uniform vec3 uGold;
   uniform vec3 uRimColor;
   uniform float uGlint;
-  varying vec3 vN;
+  uniform float uOpacity;
+  varying float vS;
+  varying float vThin;
+  varying vec3 vSide;
   varying vec3 vV;
   void main() {
-    vec3 n = normalize(vN), v = normalize(vV);
+    float s = clamp(vS, -1.0, 1.0);
+    vec3 v = normalize(vV), n = normalize(vSide) * s + v * sqrt(1.0 - s * s);
     vec3 r = reflect(-v, n);
     float sky = smoothstep(-0.3, 0.9, r.y);
     float band = pow(max(0.0, 1.0 - abs(r.y - 0.3) * 2.4), 8.0);
     float rim = pow(1.0 - abs(dot(n, v)), 3.0);
     vec3 col = uGold * (0.1 + 0.9 * sky) + vec3(1.0, 0.92, 0.75) * band * uGlint + uRimColor * rim * 0.45;
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col, uOpacity * vThin * clamp((1.0 - abs(vS)) / fwidth(vS) + 0.5, 0.0, 1.0));
     ${TAIL}
   }`
 
@@ -244,6 +273,6 @@ export const HAZE_FRAG = /* glsl */ `
   uniform float uIntensity;
   varying vec2 vP;
   void main() {
-    gl_FragColor = vec4(uColor, pow(max(0.0, 1.0 - length(vP) / 5.5), 3.0) * uIntensity);
+    gl_FragColor = vec4(uColor, pow(max(0.0, 1.0 - length(vP) / 7.5), 2.4) * uIntensity);
     ${TAIL}
   }`

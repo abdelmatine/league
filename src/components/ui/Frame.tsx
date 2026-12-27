@@ -1,5 +1,5 @@
 import { useRef, type HTMLAttributes } from 'react'
-import { frameBuildIn, ScrollTrigger, useGSAP } from '../../lib/motion'
+import { frameBuildIn, prefersReducedMotion, ScrollTrigger, useGSAP } from '../../lib/motion'
 
 export interface FrameProps extends HTMLAttributes<HTMLElement> {
   as?: 'div' | 'section' | 'article' | 'aside'
@@ -19,6 +19,7 @@ export function Frame({ as: Tag = 'div', tone = 'gold', corners = false, anchor 
     (_, contextSafe) => {
       const el = ref.current
       if (!buildIn || !el || !contextSafe) return
+      if (prefersReducedMotion()) return void (el.dataset.reveal = 'done')
       el.dataset.reveal = 'armed'
       ScrollTrigger.create({ trigger: el, start: 'top 80%', once: true, onEnter: contextSafe(() => frameBuildIn(el)) })
     },

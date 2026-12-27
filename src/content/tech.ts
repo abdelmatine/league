@@ -42,6 +42,7 @@ export const tech: Tech[] = [
     blurb: 'A framework for building web UI applications.',
     credit: 'Angular logo by Google, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: recoloured and extruded in 3D.',
   },
+  { id: 'tailwind', name: 'Tailwind CSS', lane: 'frontend', policy: 'name', url: 'https://tailwindcss.com/', blurb: 'A utility-first CSS framework.' },
   {
     id: 'spring-boot',
     name: 'Spring Boot',
@@ -52,6 +53,16 @@ export const tech: Tech[] = [
     credit: 'Spring is a trademark of Broadcom Inc. and/or its subsidiaries.',
   },
   { id: 'nestjs', name: 'NestJS', lane: 'backend', logo: '/icons/nestjs.svg', policy: 'flat', url: 'https://nestjs.com/', blurb: 'A Node.js framework for structured server-side applications.' },
+  {
+    id: 'docker',
+    name: 'Docker',
+    lane: 'backend',
+    policy: 'name',
+    url: 'https://www.docker.com/',
+    blurb: 'Containers to build, ship and run applications the same way everywhere.',
+    credit:
+      'Docker and the Docker logo are trademarks or registered trademarks of Docker, Inc. in the United States and/or other countries. Docker, Inc. and other parties may also have trademark rights in other terms used herein.',
+  },
   {
     id: 'postgresql',
     name: 'PostgreSQL',
@@ -64,6 +75,8 @@ export const tech: Tech[] = [
   { id: 'redis', name: 'Redis', lane: 'data', logo: '/icons/redis.svg', policy: 'flat', url: 'https://redis.io/', blurb: 'An in-memory data store for caching and queues.' },
   { id: 'supabase', name: 'Supabase', lane: 'data', logo: '/icons/supabase.svg', policy: 'flat', url: 'https://supabase.com/', blurb: 'A Postgres platform with auth, storage and APIs.' },
   { id: 'minio', name: 'MinIO', lane: 'data', logo: '/icons/minio.svg', policy: 'flat', url: 'https://min.io/', blurb: 'S3-compatible object storage.' },
+  { id: 'prisma', name: 'Prisma', lane: 'data', policy: 'name', url: 'https://www.prisma.io/', blurb: 'A typed database client and migrations for Node.js and TypeScript.' },
+  { id: 'ionic', name: 'Ionic', lane: 'mobile', policy: 'name', url: 'https://ionicframework.com/', blurb: 'A toolkit for cross-platform mobile apps built with web technology.' },
   { id: 'react-native', name: 'React Native', lane: 'mobile', policy: 'name', url: 'https://reactnative.dev/', blurb: 'A framework for building native apps using React.', credit: META },
   {
     id: 'flutter',

@@ -36,7 +36,7 @@
   .tc__mono {
     color: var(--color-gold-200);
     font-family: var(--font-display);
-    font-size: calc(var(--tc) * 0.32);
+    font-size: max(0.75rem, calc(var(--tc) * 0.32));
     font-weight: 700;
     line-height: 1;
     white-space: nowrap;

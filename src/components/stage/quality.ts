@@ -1,5 +1,6 @@
 import { createContext, use } from 'react'
 import { prefersReducedMotion } from '../../lib/motion'
+import { pause } from '../../lib/pause'
 import { TIERS, type Tier, type TierSpec } from '../../lib/tiers'
 
 export interface Quality {
@@ -13,12 +14,18 @@ export interface Quality {
 export const QualityContext = createContext<Quality>({ tier: 'mid', spec: TIERS.mid, post: true })
 export const useQuality = () => use(QualityContext)
 
-/** Render flags shared by the clock and the scenes: plain fields, read every tick, never React state. */
+/** Render flags shared by the clock and the scenes: plain values, read every tick, never React state. */
 export const frame = {
   /** Shaders are compiled, so the clock may draw. */
   ready: false,
   /** Draw on the next tick even if nothing is on screen (warm-up, reduced-motion stills, resizes). */
   dirty: false,
   /** Reduced motion: one still frame, redrawn only when dirty. */
-  still: prefersReducedMotion(),
+  get still() {
+    return prefersReducedMotion()
+  },
+  /** Still or paused: changes land finished, in one redraw. */
+  get calm() {
+    return prefersReducedMotion() || pause.get()
+  },
 }

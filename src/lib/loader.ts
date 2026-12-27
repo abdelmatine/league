@@ -9,9 +9,10 @@ export type Milestone = 'html' | 'fonts' | 'app' | 'stage' | 'frame'
 export const WEIGHT: Record<Milestone, number> = { html: 0.1, fonts: 0.25, app: 0.25, stage: 0.3, frame: 0.1 }
 const ALL = Object.keys(WEIGHT).length
 
-/** ms. hold: MATCH ACCEPTED on screen; out: the overlay's exit; quick: exit after a skip, the failsafe or under
- *  reduced motion; returning: a same-session visit leaves by then and fades as fast (the 600 ms version). */
-export const TIMING = { hold: 400, out: 600, quick: 200, failsafe: 10_000, returning: 300, stageWait: 1200 } as const
+/** ms. hold: MATCH ACCEPTED on screen, skipped when the page took longer than `late`; out: the overlay's exit; quick: exit
+ *  after a skip, the failsafe or under reduced motion; returning: a same-session visit leaves by then and fades as fast (the
+ *  600 ms version). */
+export const TIMING = { hold: 400, late: 3000, out: 600, quick: 200, failsafe: 10_000, returning: 300, stageWait: 1200 } as const
 
 export type Phase = 'loading' | 'accepted' | 'leaving' | 'gone'
 export interface LoaderState {
@@ -74,7 +75,7 @@ function dispatch(e: LoaderEvent) {
   if (state.phase === prev.phase) return
   if (state.phase === 'accepted') {
     el?.classList.add('ok')
-    setTimeout(() => dispatch({ type: 'held' }), returning ? 0 : TIMING.hold)
+    setTimeout(() => dispatch({ type: 'held' }), returning || performance.now() > TIMING.late ? 0 : TIMING.hold)
   } else if (state.phase === 'leaving') leave()
 }
 

@@ -38,9 +38,24 @@ export function Dialog({ open, onClose, title, children, actions, role = 'dialog
   useEffect(() => {
     const d = ref.current
     if (!d || alert) return
-    const onClick = (e: MouseEvent) => e.target === d && d.close() // the ::backdrop targets the dialog itself
+    // The ::backdrop reports the dialog as its target, but so do the gaps inside its box and a text selection let go
+    // outside it: close only when the press began and ended on the backdrop.
+    const outside = (e: MouseEvent) => {
+      const r = d.getBoundingClientRect()
+      return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+    }
+    let pressed = false
+    const onDown = (e: PointerEvent) => void (pressed = outside(e))
+    const onClick = (e: MouseEvent) => {
+      if (pressed && outside(e)) d.close()
+      pressed = false
+    }
+    d.addEventListener('pointerdown', onDown)
     d.addEventListener('click', onClick)
-    return () => d.removeEventListener('click', onClick)
+    return () => {
+      d.removeEventListener('pointerdown', onDown)
+      d.removeEventListener('click', onClick)
+    }
   }, [alert])
 
   return (
@@ -54,7 +69,12 @@ export function Dialog({ open, onClose, title, children, actions, role = 'dialog
       data-lenis-prevent=""
       onClose={() => {
         if (!document.querySelector('dialog:modal')) lenis?.start()
-        if (opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true })
+        const back = opener.current
+        if (back instanceof HTMLElement && back !== document.body) {
+          back.focus({ preventScroll: true })
+          // the opener is gone or hidden (the window was resized meanwhile): stay on the page, not on <body>
+          if (document.activeElement !== back) document.getElementById('main')?.focus({ preventScroll: true })
+        }
         onClose()
       }}
     >

@@ -29,6 +29,10 @@ export function About() {
     for (const n of nums) n.textContent = '0'
     const roll = contextSafe(() => nums.forEach((n, i) => counterUp(n, Number(n.dataset.to), { delay: i * 0.12 })))
     ScrollTrigger.create({ trigger: el, start: 'top 85%', once: true, onEnter: roll })
+    // Paper shows the real values, rolled or not.
+    const real = () => nums.forEach((n) => (n.textContent = n.dataset.to!))
+    addEventListener('beforeprint', real)
+    return () => removeEventListener('beforeprint', real)
   })
 
   return (

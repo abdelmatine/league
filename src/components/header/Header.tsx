@@ -22,20 +22,34 @@ function useActiveTab() {
   const [active, setActive] = useState('home')
   useEffect(() => {
     const seen = new Map<string, number>()
-    const hdr = getComputedStyle(document.documentElement).getPropertyValue('--hdr').trim() || '72px'
+    const nodes = new Map<string, Element>()
+    const bar = document.querySelector<HTMLElement>('.hx-header')?.offsetHeight ?? 72
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.intersectionRect.height : 0)
         const [best] = [...seen].sort((a, b) => b[1] - a[1])
         if (best && best[1] > 0) setActive(SPY[best[0]])
       },
-      { rootMargin: `-${hdr} 0px 0px 0px`, threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
+      { rootMargin: `-${bar}px 0px 0px 0px`, threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
     )
-    for (const id of Object.keys(SPY)) {
-      const el = document.getElementById(id)
-      if (el) io.observe(el)
+    // A lazy section replaces its placeholder (App.tsx) with a new element of the same id: follow the swap.
+    const watch = () => {
+      for (const id of Object.keys(SPY)) {
+        const el = document.getElementById(id)
+        const old = nodes.get(id)
+        if (!el || el === old) continue
+        if (old) io.unobserve(old)
+        nodes.set(id, el)
+        io.observe(el)
+      }
     }
-    return () => io.disconnect()
+    const swaps = new MutationObserver(watch)
+    swaps.observe(document.getElementById('main') ?? document.body, { childList: true })
+    watch()
+    return () => {
+      swaps.disconnect()
+      io.disconnect()
+    }
   }, [])
   return active
 }
@@ -96,7 +110,7 @@ export function Header() {
       <p className="sr-only" aria-live="polite">
         {play.name === 'queue' ? 'In queue' : ''}
       </p>
-      <MobileDrawer open={menu} onClose={() => setMenu(false)} active={active} counts={counts} />
+      <MobileDrawer open={menu} onClose={() => setMenu(false)} active={active} />
     </header>
   )
 }
