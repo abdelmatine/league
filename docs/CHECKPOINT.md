@@ -7,7 +7,7 @@
 
 ## State on 2026-12-27 (latest)
 
-Season 2 (owner request of 2026-12-26: upgrade everything, "go full in") is built and went out as one commit on the branch `season-2`, with a pull request. The owner decides on the merge. Decisions are in `docs/DECISIONS.md` → Season 2 and Project facts; what is left is in `docs/BACKLOG.md` → Next up.
+Season 2 (owner request of 2026-12-26: upgrade everything, "go full in") is live: PR #6 merged on 2026-12-27 (`0bc2542`). Decisions are in `docs/DECISIONS.md` → Season 2 and Project facts; what is left is in `docs/BACKLOG.md` → Next up.
 
 - **Hero:** white-hot core, clean gold rings, light over the upper half, winged buttons, lighter name.
 - **About:** cloth card, five mains in one row, counters that print their real values.

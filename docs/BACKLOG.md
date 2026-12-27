@@ -6,18 +6,18 @@ This file is the tracker. Every piece of remaining work is a task sized for **on
 
 ## Next up
 
-**Season 2 is built, reviewed and tested** (request of 2026-12-26, "go full in"). It went out as one commit on the branch `season-2`, with a pull request; the owner decides on the merge. What changed: `docs/CHECKPOINT.md` → State on 2026-12-27. Why: `docs/DECISIONS.md` → Season 2 and Project facts.
+**Season 2 is live** (request of 2026-12-26, "go full in"; PR #6 merged 2026-12-27 as `0bc2542`; https://abdelmatine.vercel.app). What changed: `docs/CHECKPOINT.md` → State on 2026-12-27. Why: `docs/DECISIONS.md` → Season 2 and Project facts.
 
-Checks on the final build (2026-12-27): lint, types and 83 unit tests pass; browser suite 93 passed, 13 skipped, 0 failed; contact form with fake keys 8 passed. A fresh review gave 11 findings, all settled.
+Checks: lint, types and 83 unit tests pass; browser suite 95 passed, 11 skipped, 0 failed on the Vercel preview and again on the live site; contact form with fake keys 8 passed. Lighthouse on the live site, phone profile: performance 60 and 62 (45 and 48 before), accessibility, best practices and SEO 100. A fresh review gave 11 findings, all settled.
 
 Open for the owner:
-1. Merge the pull request (Vercel then deploys `main`), after a look at the preview on a real phone.
+1. Look at the site on a real phone, in Safari and in Firefox.
 2. Did Vehicool or Zinine Gym ever have a Spring Boot back end? Their code shows none, so Spring Boot counts no project now.
 
 Decided on 2026-12-27: the site shows the screens of Sam Médicale and Mondas Öl; lines about private projects stay general.
 
 Known limits:
-- The first scroll on a very first visit can stall for up to half a second while Chrome compiles its paint shaders; the second pass is smooth. The live site does the same.
+- The first scroll on a very first visit can stall for up to half a second while Chrome compiles its paint shaders; the second pass is smooth. The site before Season 2 did the same.
 - Not tested: Safari, Firefox, real phones, screen readers. HIGH tier on a strong graphics card.
 - Dust behind Projects and Contact was dropped.
 
@@ -25,8 +25,8 @@ The list below predates Season 2.
 
 **The rebuild is live** (PR #4 merged 2026-11-22, https://abdelmatine.vercel.app). No buildable task is left. What remains needs the owner:
 
-1. **Contact sending:** create an EmailJS service and template (fields `from_name`, `from_email`, `message`; Reply-To `{{from_email}}`; allow the site's domains), then set `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, `VITE_EMAILJS_PUBLIC_KEY` in Vercel (Production and Preview) and redeploy.
-2. **Preview e2e:** Vercel → Settings → Deployment Protection → Protection Bypass for Automation → create the secret; save it in GitHub as the repo secret `VERCEL_AUTOMATION_BYPASS_SECRET` (`gh secret set VERCEL_AUTOMATION_BYPASS_SECRET --repo abdelmatine/league`). Until then the preview job skips; PRs still test a local build.
+1. **Contact sending** (optional since Season 2: without keys the form goes through LinkedIn)**:** create an EmailJS service and template (fields `from_name`, `from_email`, `message`; Reply-To `{{from_email}}`; allow the site's domains), then set `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, `VITE_EMAILJS_PUBLIC_KEY` in Vercel (Production and Preview) and redeploy.
+2. **Preview e2e:** done. The repo secret `VERCEL_AUTOMATION_BYPASS_SECRET` is set (2026-11-22), and pull requests are tested on their Vercel preview.
 3. **Owner requests of 2026-11-22:**
    - (a) **Done, merged as PR #5 (`419333f`), live:** `inqueue.mp3` is back behind a Music toggle (header and drawer; off every visit; loaded on first play; paused while the tab is hidden), with Riot's fan-policy notice in the footer, credits and README, and the exception recorded in DECISIONS → Legal and CLAUDE.md. Same PR: the Projects banners now unroll one by one, left to right, about 0.25 s apart, on the first reveal and on every lobby change.
    - (b) **Waiting:** the game's own fonts (Beaufort, Spiegel) are licensed and cannot be self-hosted; pick a legal look-alike pair (Literata + Source Sans 3 today, or Marcellus SC + Barlow from the mockups, or Cinzel titles).
