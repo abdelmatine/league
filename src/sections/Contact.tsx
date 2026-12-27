@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useField } from '../components/ui/useField'
 import { profile } from '../content/profile'
-import { DUR, frameBuildIn, gsap, prefersReducedMotion, ScrollTrigger, splitReveal, useGSAP } from '../lib/motion'
+import { frameBuildIn, gsap, prefersReducedMotion, ScrollTrigger, splitReveal, useGSAP } from '../lib/motion'
+import { useHydrated } from '../lib/hydrated'
 import { playStore } from '../lib/playStore'
 import { emailConfig, forgetAttempt, lastSent, sendMessage } from '../lib/send'
 import { sfx } from '../lib/sfx'
@@ -15,14 +16,15 @@ import './contact/contact.css'
 
 /** The queue shows for at least this long, even when EmailJS answers sooner. */
 const MIN_QUEUE_MS = 1200
-const FIELD_IDS = ['contact-name', 'contact-email', 'contact-message']
+/** Without EmailJS keys the message is copied and the visitor pastes it on LinkedIn, where their profile says who writes. */
+const LINKEDIN = emailConfig ? null : profile.socials.find((s) => s.id === 'linkedin')!.url
 const FIRST_NAME = profile.name.split(' ')[0]
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Time left before the next message may go out; re-renders on each second while it runs. */
 function useCooldown() {
   const [now, setNow] = useState(Date.now)
-  const left = cooldownLeft(lastSent(), now)
+  const left = useHydrated() ? cooldownLeft(lastSent(), now) : 0
   useEffect(() => {
     if (!left) return
     const t = setTimeout(() => setNow(Date.now()), left % 1000 || 1000)
@@ -35,10 +37,6 @@ function useCooldown() {
 function reveal(root: HTMLElement, armed: HTMLElement[]) {
   const q = (s: string) => gsap.utils.toArray<HTMLElement>(s, root)
   const form = q('.cx-form')[0]
-  if (prefersReducedMotion()) {
-    armed.forEach((el) => (el.dataset.reveal = 'done'))
-    return void gsap.fromTo(armed, { opacity: 0 }, { opacity: 1, duration: DUR.base, ease: 'glow' })
-  }
   const [eyebrow, title, sub] = q('.cx-intro > *')
   const banners = q('.bn')
   gsap
@@ -67,9 +65,10 @@ export function Contact() {
   const email = useField(checkEmail)
   const message = useField(checkMessage)
   const [phase, setPhase] = useState<'idle' | 'queue' | 'found'>('idle')
-  const [note, setNote] = useState<Note | null>(emailConfig ? null : 'off')
+  const [note, setNote] = useState<Note | null>(null)
   const cooldown = useCooldown()
-  const ready = name.valid && email.valid && message.valid
+  const checks: Record<string, boolean> = LINKEDIN ? { message: message.valid } : { name: name.valid, mail: email.valid, message: message.valid }
+  const ready = Object.values(checks).every(Boolean)
   const status: VisitorStatus = phase !== 'idle' ? phase : cooldown > 0 && !message.value ? 'sent' : ready ? 'ready' : 'idle'
 
   useGSAP(
@@ -77,18 +76,24 @@ export function Contact() {
       const root = ref.current
       if (!root || !contextSafe) return
       const armed = gsap.utils.toArray<HTMLElement>('[data-reveal]', root) // any value: StrictMode runs this twice
-      armed.forEach((el) => (el.dataset.reveal = 'armed'))
+      const still = prefersReducedMotion() // everything is in place from the start
+      armed.forEach((el) => (el.dataset.reveal = still ? 'done' : 'armed'))
+      if (still) return
       ScrollTrigger.create({ trigger: root, start: 'top 80%', once: true, onEnter: contextSafe(() => reveal(root, armed)) })
     },
     { scope: ref },
   )
 
+  /** Must be called inside the click: browsers only let a visitor's own action write the clipboard. */
+  const deliver = async () =>
+    emailConfig ? void (await sendMessage(emailConfig, { name: name.value, email: email.value, message: message.value })) : navigator.clipboard.writeText(message.value.trim())
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (phase !== 'idle' || !emailConfig) return
-    const bad = [name, email, message].map((f) => f.check()).indexOf(false)
-    if (bad >= 0) {
-      document.getElementById(FIELD_IDS[bad])?.focus()
+    if (phase !== 'idle') return
+    const errors = Object.entries(LINKEDIN ? { message } : { name, email, message }).filter(([, f]) => f.check())
+    if (errors.length) {
+      document.getElementById(`contact-${errors[0][0]}`)?.focus()
       if (!prefersReducedMotion()) gsap.fromTo(e.currentTarget.parentElement, { x: 0 }, { keyframes: { x: [0, -6, 6, -4, 4, 0] }, duration: 0.25, ease: 'none', clearProps: 'transform' })
       return
     }
@@ -98,7 +103,7 @@ export function Contact() {
     setPhase('queue')
     playStore.dispatch({ type: 'queue', at: Date.now() })
     sfx.play('queue')
-    const sending = sendMessage(emailConfig, { name: name.value, email: email.value, message: message.value }).then(
+    const sending = deliver().then(
       () => 'sent' as const,
       (err: { status?: number }) => (err?.status === 429 ? ('limited' as const) : ('failed' as const)), // 429: EmailJS's limitRate (another tab sent one)
     )
@@ -111,6 +116,13 @@ export function Contact() {
     }
     playStore.dispatch({ type: 'cancel' })
     setPhase('idle')
+    if (LINKEDIN) {
+      setNote('copy')
+      const area = document.querySelector<HTMLTextAreaElement>('#contact-message')
+      area?.focus()
+      area?.select()
+      return
+    }
     if (result === 'limited') return setNote('lock')
     forgetAttempt()
     setNote('fail')
@@ -118,17 +130,24 @@ export function Contact() {
   }
 
   const onResult = (r: Result) => {
+    if (LINKEDIN && r === 'accepted') window.open(LINKEDIN, '_blank', 'noopener,noreferrer') // still inside the click on ACCEPT
     playStore.dispatch({ type: r === 'accepted' ? 'accept' : r === 'declined' ? 'decline' : 'timeout' })
     sfx.play(r === 'declined' ? 'decline' : 'accept')
   }
 
   const onClosed = (r: Result) => {
     setPhase('idle')
-    for (const f of [name, email, message]) f.reset() // delivered, whatever the choice
-    if (r === 'declined') setNote('declined')
+    if (!LINKEDIN) for (const f of [name, email, message]) f.reset() // delivered, whatever the choice
+    if (r === 'declined') setNote(LINKEDIN ? 'kept' : 'declined')
     else {
       playStore.dispatch({ type: 'reset' })
-      push({ title: 'Message delivered', text: `It is in ${FIRST_NAME}'s inbox. Thanks for reaching out.`, icon: 'mail', persistent: true })
+      push({
+        ...(LINKEDIN
+          ? { title: 'Message copied', text: `One step left: open a chat on ${FIRST_NAME}'s LinkedIn profile and paste it there.` }
+          : { title: 'Message delivered', text: `It is in ${FIRST_NAME}'s inbox. Thanks for reaching out.` }),
+        icon: 'mail',
+        persistent: true,
+      })
     }
     document.getElementById('contact-send')?.focus()
   }
@@ -142,18 +161,18 @@ export function Contact() {
             Queue a message
           </h2>
           <ul className="cx-sub">
-            <li>1v1</li>
-            <li>Direct inbox</li>
-            <li>No sign-up</li>
+            {(LINKEDIN ? ['1v1', 'Write it here', 'Finish on LinkedIn'] : ['1v1', 'Direct inbox', 'No sign-up']).map((t) => (
+              <li key={t}>{t}</li>
+            ))}
           </ul>
         </header>
         <div className="cx-lobby">
-          <Banners name={name.value} checks={{ name: name.valid, mail: email.valid, message: message.valid }} status={status} />
-          <ContactForm fields={{ name, email, message }} busy={phase !== 'idle'} configured={!!emailConfig} cooldown={cooldown} note={note} onSubmit={submit} />
+          <Banners name={name.value} checks={checks} status={status} />
+          <ContactForm fields={{ name, email, message }} busy={phase !== 'idle'} linkedin={!!LINKEDIN} cooldown={cooldown} note={note} onSubmit={submit} />
         </div>
         <Socials />
       </div>
-      <ReadyCheck open={phase === 'found'} onResult={onResult} onClosed={onClosed} />
+      <ReadyCheck linkedin={!!LINKEDIN} open={phase === 'found'} onResult={onResult} onClosed={onClosed} />
     </section>
   )
 }

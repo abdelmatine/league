@@ -251,6 +251,30 @@ Credits list (credits page; keep only the lines for marks actually shown):
 - Simple Icons licence and disclaimer: https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md and https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md
 - CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
+## Project facts
+
+Rule (2026-12-26): a project says only what its live site or its code proves. Every line in `src/content/projects.ts` was checked against the live sites and the repositories' manifests on that day.
+
+- Years come from the first and last commits. A project without a known period shows none.
+- A technology is listed for a project only when a manifest or the live site shows it. Spring Boot was listed for Vehicool and Zinine Gym before; nothing in their code shows it, so it now counts no project. The owner may correct this.
+- "My mains" in the stack are one technology per lane that the projects prove: Next.js, NestJS, PostgreSQL, Ionic and TypeScript.
+- Placeholder entries stay hidden with `draft: true` (MONO).
+- Screens are taken from the live sites by `scripts/shoot-projects.mjs`, never mocked up. A project without a live site shows its banner instead.
+- The owner approved showing the screens of Sam Médicale and Mondas Öl on 2026-12-27.
+- Lines about private projects stay general (owner, 2026-12-27). Details of private repositories do not belong in this public repository.
+
+## Season 2 (2026-12-26)
+
+| Topic | Decision | Why |
+|---|---|---|
+| Rendering | The build prerenders the page and the browser hydrates it. | Text is readable without JavaScript and for crawlers, and it paints before the scripts run. |
+| First paint | `html.cut` skips layout of everything below the hero; `src/lib/slices.ts` lays the sections out one by one when idle, or all at once before a jump. A reload or a link with a hash skips this. | Laying out the whole page in one task blocked a throttled phone for more than a second. |
+| 3D on touch devices | The WebGL probe and the 3D chunk wait for the first touch or scroll, or for 6 s after the loader left. The CSS poster breathes and its rings rock until then. | They took most of the main thread while a phone was still loading. |
+| Lost graphics context | The poster covers, then a new canvas replaces the old one, at most twice. | Restoring the old context left a blank stage. |
+| three.js | Stays below 0.188. | Peer range of postprocessing 6.39. |
+| Contact without keys | The form copies the message and opens LinkedIn. It never claims that something was sent. | The live site has no EmailJS keys, so SEND was a dead button. |
+| Projects | One page per project with screens, facts, stack and links; no tabs. Plain list for print and without JavaScript. | Recruiters see everything without clicking through tabs. |
+
 ## Mockup feedback
 
 ### Claude's self-review, 2026-11-21 (T10–T14)

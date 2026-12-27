@@ -41,8 +41,8 @@
   .hx-hero {
     font-size: var(--text-hero);
     line-height: var(--text-hero--line-height);
-    font-weight: 700;
-    letter-spacing: var(--tracking-display);
+    font-weight: 500;
+    letter-spacing: 0.05em;
   }
   .hx-h2 {
     font-size: var(--text-h2);
@@ -335,57 +335,6 @@
     height: 1.25rem;
   }
 
-  /* ---------- Tabs (in-section): fading underline ---------- */
-  .hx-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-  .hx-tab {
-    position: relative;
-    padding: 0.5rem 0.75rem 0.75rem;
-    border: 0;
-    background: none;
-    color: var(--color-stone-200);
-    font-family: var(--font-display);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    transition: color var(--duration-slower) var(--ease-glow);
-  }
-  .hx-tab::after {
-    content: '';
-    position: absolute;
-    left: 0.5rem;
-    right: 0.5rem;
-    bottom: 0.3125rem;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, var(--color-gold-200), transparent);
-    transform: scaleX(0);
-    transition: transform var(--duration-base) var(--ease-settle);
-  }
-  .hx-tab[aria-selected='true'] {
-    color: var(--color-gold-50);
-  }
-  .hx-tab[aria-selected='true']::after {
-    transform: scaleX(1);
-  }
-  @media (hover: hover) {
-    .hx-tab:hover {
-      color: var(--color-gold-50);
-      transition-duration: var(--duration-fast);
-      transition-timing-function: var(--ease-settle);
-    }
-    .hx-tab:hover:not([aria-selected='true'])::after {
-      transform: scaleX(0.4);
-    }
-  }
-  .hx-tab:focus-visible {
-    outline-offset: -2px;
-  }
-
   /* ---------- Field ---------- */
   .hx-field {
     display: grid;
@@ -404,7 +353,7 @@
     display: block;
     width: 100%;
     padding: 0.625rem 0.875rem;
-    border: 1px solid var(--color-gold-700);
+    border: 1px solid var(--color-gold-500);
     background: var(--color-ink-800);
     color: var(--color-gold-50);
     font-size: var(--text-body);
@@ -422,7 +371,7 @@
   }
   @media (hover: hover) {
     .hx-input:hover {
-      border-color: var(--color-gold-500);
+      border-color: var(--color-gold-300);
       transition-duration: var(--duration-fast);
       transition-timing-function: var(--ease-settle);
     }
@@ -472,8 +421,9 @@
   }
   @media (width < 48rem) {
     .hx-toasts {
+      top: calc(var(--hdr) + 0.5rem); /* the foot of a phone screen is where SEND and LOCK IN stand */
       right: 50%;
-      bottom: 1rem;
+      bottom: auto;
       translate: 50% 0;
     }
   }
@@ -658,7 +608,7 @@
       linear-gradient(var(--color-ink-950), var(--color-ink-950)) padding-box,
       linear-gradient(var(--color-gold-200), var(--color-gold-500)) border-box;
     color: var(--color-gold-50);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 700;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -732,12 +682,21 @@
     top: auto;
     bottom: 100%;
   }
-  .hx-tip:is(:hover, :has(:focus-visible)):not([data-dismissed]) > .hx-tooltip {
+  .hx-tip:has(:focus-visible):not([data-dismissed]) > .hx-tooltip {
     opacity: 1;
     visibility: visible;
     translate: -50% 0;
     pointer-events: auto;
     transition-delay: 150ms;
+  }
+  @media (hover: hover) {
+    .hx-tip:hover:not([data-dismissed]) > .hx-tooltip {
+      opacity: 1;
+      visibility: visible;
+      translate: -50% 0;
+      pointer-events: auto;
+      transition-delay: 150ms;
+    }
   }
 
   /* ---------- Dialog: native modal, frame look, full-screen sheet on phones ---------- */
@@ -952,7 +911,7 @@
     }
   }
 
-  /* ---------- Header: 72 px (56 px below 768), blur switchable per tier via --hdr-blur ---------- */
+  /* ---------- Header: 4.5rem (3.5rem below 768 px), blur switchable per tier via --hdr-blur ---------- */
   .hx-header {
     position: sticky;
     top: 0;
@@ -1109,6 +1068,12 @@
     white-space: nowrap;
   }
 
+  /* Tabs stand beside PLAY, whose place is as wide as its longest label, so a queue never moves them. */
+  @media (width >= 64rem) {
+    .hx-header__bar {
+      grid-template-columns: minmax(15rem, max-content) auto minmax(max-content, 1fr);
+    }
+  }
   @media (width < 80rem) {
     .hx-header__counters {
       display: none;
@@ -1144,7 +1109,6 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 0.375rem;
     padding: 0;
     border: 0;
     background: none;
@@ -1155,9 +1119,12 @@
       filter var(--duration-slower) var(--ease-glow);
   }
   .hx-play__crest {
+    position: relative; /* the medallion sits on the plate's left end, so both read as one piece */
+    z-index: 1;
     flex: none;
-    width: 3rem;
-    height: 3rem;
+    width: 3.5rem;
+    height: 3.5rem;
+    margin-right: -0.875rem;
     overflow: visible;
   }
   .hx-play__spin {
@@ -1167,7 +1134,7 @@
     transition: opacity var(--duration-slow) linear;
   }
   .hx-play__plate {
-    --cut: 20px; /* half the height: 45 degree sides */
+    --cut: 1.25rem; /* half the height: 45 degree sides */
     position: relative;
     isolation: isolate;
     display: inline-flex;
@@ -1176,7 +1143,7 @@
     gap: 0.5rem;
     height: 2.5rem;
     min-width: 7.5rem;
-    padding: 0 1.75rem;
+    padding: 0 1.75rem 0 2rem;
     font-family: var(--font-display);
     font-size: var(--text-small);
     font-weight: 700;
@@ -1312,15 +1279,11 @@
     }
   }
   @media (width < 48rem) {
-    .hx-play__crest {
-      width: 2.5rem;
-      height: 2.5rem;
-    }
     .hx-play__plate {
-      --cut: 18px;
+      --cut: 1.125rem;
       height: 2.25rem;
       min-width: 6.75rem;
-      padding: 0 1.5rem;
+      padding: 0 1.5rem 0 1.75rem;
     }
   }
   @keyframes hx-spin {
@@ -1375,11 +1338,31 @@
     gap: 0.75rem;
     padding: 0 1.25rem;
   }
-  .hx-drawer__counters {
-    display: grid;
-    gap: 0.75rem;
-    padding: 1rem 1.25rem;
-    border-block: 1px solid color-mix(in oklab, var(--color-gold-700) 60%, transparent);
+  .hx-drawer__me {
+    color: inherit;
+  }
+  .hx-drawer__me .hx-icon {
+    margin-left: auto;
+    color: var(--color-gold-200);
+  }
+  .hx-drawer__socials {
+    display: flex;
+    gap: 0.5rem;
+    padding: 1rem 1rem 0;
+    border-top: 1px solid color-mix(in oklab, var(--color-gold-700) 60%, transparent);
+  }
+
+  /* ---------- Fingers: 44 px controls ---------- */
+  @media (pointer: coarse) {
+    .hx-iconbtn,
+    .hx-dialog__close,
+    .hx-toast__close {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    .hx-btn {
+      min-height: 2.75rem;
+    }
   }
 
   /* ---------- Footer and credits ---------- */
@@ -1403,6 +1386,11 @@
     color: var(--color-stone-400);
     font-size: var(--text-small);
     line-height: var(--text-small--line-height);
+  }
+  /* A 44 px target in a 20 px line. */
+  .hx-footer__meta .hx-link {
+    margin-block: -0.75rem;
+    padding-block: 0.75rem;
   }
   .hx-credits {
     display: grid;
@@ -1445,6 +1433,71 @@
     }
   }
 
+  /* ---------- Seams: the border before Projects, Stack and Contact ---------- */
+  .seam {
+    position: relative;
+    z-index: 1;
+    height: 0; /* it stands on the border, in the bottom padding of the section above */
+    pointer-events: none;
+  }
+  .seam__line,
+  .seam__notch,
+  .seam__gem {
+    position: absolute;
+    bottom: 0;
+  }
+  .seam__line {
+    left: 0;
+    width: calc(50% - 1rem);
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-gold-700) 30%, var(--color-gold-500));
+    transform-origin: 100% 50%;
+  }
+  .seam__line + .seam__line {
+    left: auto;
+    right: 0;
+    background: linear-gradient(270deg, transparent, var(--color-gold-700) 30%, var(--color-gold-500));
+    transform-origin: 0 50%;
+  }
+  .seam__notch {
+    display: none;
+    left: calc(50% - 15rem);
+    width: 30rem;
+    height: 2.5rem;
+    stroke-width: 1.4;
+    mask: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent);
+  }
+  .seam__ink {
+    fill: var(--color-ink-950);
+  }
+  .seam__gold {
+    stroke: var(--color-gold-200);
+  }
+  .seam__teal {
+    stroke: var(--color-teal-300);
+  }
+  .seam__gem {
+    left: calc(50% - 0.75rem);
+    bottom: -0.75rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    background: var(--hx-gem) center / contain no-repeat;
+  }
+  @media (width >= 48rem) {
+    .seam__line {
+      width: calc(50% - 4rem); /* up to the notch's feet */
+    }
+    #stack + .seam {
+      margin-top: 3.5rem; /* Stack fills its screen to the last row: the notch needs its own room */
+    }
+    .seam__notch {
+      display: block;
+    }
+    .seam__gem {
+      bottom: 0.5625rem; /* on the notch's top line */
+    }
+  }
+
   /* ---------- Hero (static; L09 adds the 3D core on the core box, L10 the choreography) ---------- */
   .hx-hero-section {
     position: relative;
@@ -1463,7 +1516,7 @@
     height: clamp(10rem, 30svh, 19rem);
   }
   .hx-hero-section .hx-hero {
-    font-size: min(var(--text-hero), 10vw); /* below ~440 px the 44 px floor can't fit the longest word */
+    font-size: min(var(--text-hero), 10.5vw); /* phones: the longest word has to fit one line */
     overflow-wrap: anywhere;
   }
   .hx-hero-section__rule {
@@ -1561,6 +1614,28 @@
   }
   .hx-stage[data-idle] {
     visibility: hidden;
+  }
+}
+
+/* ---------- Windows contrast themes: surfaces and states here are gradients and shadows, which those themes drop ---------- */
+@media (forced-colors: active) {
+  :is(.hx-frame, .hx-dialog, .hx-toast, .hx-tooltip, .hx-header__bar) {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+  :is(.hx-btn, .hx-play__plate) {
+    border: 1px solid ButtonText;
+    background: Canvas;
+  }
+  :is(.hx-btn::before, .hx-btn::after, .hx-btn__fx) {
+    display: none; /* gradients survive the theme and would cover its ground */
+  }
+  :is(.hx-nav a[aria-current], .hx-row[aria-current]) {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
+  .hx-gold-text {
+    color: CanvasText;
   }
 }
 

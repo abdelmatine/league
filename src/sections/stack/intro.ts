@@ -15,8 +15,9 @@ const glowOn = '0 0 10px rgb(243 234 214 / 0.95), 0 0 2px rgb(243 234 214 / 0.9)
 const glowOff = '0 0 10px rgb(243 234 214 / 0), 0 0 2px rgb(243 234 214 / 0)'
 
 /** The intro draft (gap:4): starts once the screen is in its zone and scrolling has stopped; a
- *  pointerdown or focus inside, or leaving the zone, ends it at once. The caller skips it for a
- *  deep link or reduced motion. Content stays visible throughout: the draft only adds emphasis. */
+ *  pointerdown or focus inside, or leaving the zone, ends it at once (focus on the section itself is
+ *  how the STACK tab arrives, so that one counts for nothing). The caller skips it for a deep link or
+ *  reduced motion. Content stays visible throughout: the draft only adds emphasis. */
 export function armIntro(root: HTMLElement, hooks: Hooks) {
   const q = (s: string) => root.querySelector<HTMLElement>(s)!
   const qa = (s: string) => [...root.querySelectorAll<HTMLElement>(s)]
@@ -29,7 +30,7 @@ export function armIntro(root: HTMLElement, hooks: Hooks) {
     clearTimeout(idle)
     zone.kill()
     root.removeEventListener('pointerdown', finish)
-    root.removeEventListener('focusin', finish)
+    root.removeEventListener('focusin', onFocus)
     tl?.kill()
   }
   function finish() {
@@ -42,6 +43,10 @@ export function armIntro(root: HTMLElement, hooks: Hooks) {
     delete q('.cs-timer').dataset.counting
     delete root.dataset.turn
     hooks.onDone(tl !== null)
+  }
+
+  function onFocus(e: FocusEvent) {
+    if (e.target !== root) finish()
   }
 
   function build() {
@@ -124,9 +129,9 @@ export function armIntro(root: HTMLElement, hooks: Hooks) {
     clearTimeout(idle)
     idle = window.setTimeout(() => zone.isActive && (lenis?.isScrolling ? arm() : start()), 400)
   }
-  const zone = ScrollTrigger.create({ trigger: root, start: 'top 60%', end: 'bottom 40%', onUpdate: arm, onToggle: (s) => (s.isActive ? arm() : tl && finish()) })
+  const zone = ScrollTrigger.create({ trigger: root, start: 'top 25%', end: 'bottom 40%', onUpdate: arm, onToggle: (s) => (s.isActive ? arm() : tl && finish()) })
   root.addEventListener('pointerdown', finish)
-  root.addEventListener('focusin', finish)
+  root.addEventListener('focusin', onFocus)
   if (zone.isActive) arm()
   return { skip: finish, dispose: off }
 }

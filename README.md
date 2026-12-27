@@ -13,9 +13,10 @@ Vite 8 · React 19 · TypeScript 7 · Tailwind CSS 4 · three.js with React Thre
 | Command | What it does |
 |---|---|
 | `npm run dev` | dev server (add `?kit` to the URL for the component kit page) |
-| `npm run build` | type check, then production build |
+| `npm run build` | type check, production build, then `scripts/prerender.mjs` writes the whole page into `dist/index.html` |
 | `npm run check` | oxlint, type check and unit tests (Vercel runs this before every build) |
-| `npm run e2e` | Playwright against a local preview build (`PW_PORT` picks the port) |
+| `npm run e2e` | Playwright against a local preview build (`PW_PORT` picks the port; `BASE_URL` tests a server that already runs) |
+| `node scripts/shoot-projects.mjs` | takes the project screens again from the live sites |
 
 The contact tests that send need a build with EmailJS keys (fake ones are fine; the service is stubbed):
 
@@ -23,13 +24,20 @@ The contact tests that send need a build with EmailJS keys (fake ones are fine; 
 VITE_EMAILJS_SERVICE_ID=e2e_service VITE_EMAILJS_TEMPLATE_ID=e2e_template VITE_EMAILJS_PUBLIC_KEY=e2e_public npx playwright test e2e/contact.spec.ts
 ```
 
+## How the page loads
+
+- The build prerenders the page, so text, links and search engines need no JavaScript. The browser then hydrates it. A component's first render must not read the window, storage, the hash, media queries, WebGL or the clock: use `src/lib/hydrated.ts`. `e2e/prerender.spec.ts` guards this.
+- The first paint lays out the hero only; `src/lib/slices.ts` brings in the sections below in idle moments.
+- The 3D stage is its own chunk. Touch devices load it after the first touch or scroll, or after six seconds; until then the CSS poster moves on its own. Without WebGL 2 or a hardware GPU, or with Save-Data, the CSS poster stays. `?tier=low|mid|high` pins a quality tier.
+- Motion stops with the pause button in the hero and under `prefers-reduced-motion`.
+
 ## Content
 
-Everything the page says lives in `src/content/`: `profile.ts`, `projects.ts` (set `draft: true` to hide one), `tech.ts` (lanes and logo rules) and `career.ts` (Career and Achievements appear once they have entries).
+Everything the page says lives in `src/content/`: `profile.ts`, `projects.ts` (set `draft: true` to hide one), `tech.ts` (lanes and logo rules) and `career.ts` (Career and Achievements appear once they have entries). Original artwork that the site does not ship is in `assets-src/`.
 
 ## Configuration
 
-- Vercel env vars (Production and Preview): `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, `VITE_EMAILJS_PUBLIC_KEY`. Without them the form says sending is not set up.
+- Vercel env vars (Production and Preview): `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, `VITE_EMAILJS_PUBLIC_KEY`. Without them the form copies the message and opens the LinkedIn profile, and says so.
 - EmailJS template fields: `{{from_name}}`, `{{from_email}}`, `{{message}}`; set Reply-To to `{{from_email}}` and add the site (and preview) domains to the allowlist.
 - GitHub secret `VERCEL_AUTOMATION_BYPASS_SECRET` lets `.github/workflows/e2e-preview.yml` run Playwright on every Vercel preview.
 

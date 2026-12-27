@@ -22,7 +22,7 @@ export function checkEmail(v: string) {
 export function checkMessage(v: string) {
   const n = v.trim().length
   if (!n) return 'Write a short message first.'
-  if (n < MESSAGE_MIN) return `A few more words, please (${MESSAGE_MIN - n} to go).`
+  if (n < MESSAGE_MIN) return `Write at least ${MESSAGE_MIN} characters.`
   return n > MESSAGE_MAX ? `Keep it under ${MESSAGE_MAX} characters.` : ''
 }
 

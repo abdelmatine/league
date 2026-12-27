@@ -41,3 +41,13 @@ test('header: PLAY and the right-hand group never cover the tabs', async ({ page
     expect(right, `right gap at ${width}px`).toBeGreaterThanOrEqual(-0.5)
   }
 })
+
+test('the active tab follows the section on screen', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'phones have no tab bar')
+  await page.goto('/')
+  const active = page.locator('.hx-nav [aria-current]')
+  for (const [id, tab] of [['projects', 'Projects'], ['stack', 'Stack'], ['contact', 'Contact'], ['about', 'Home']]) {
+    await page.locator(`#${id}:not([aria-busy])`).evaluate((el) => el.scrollIntoView())
+    await expect(active).toHaveText(tab)
+  }
+})

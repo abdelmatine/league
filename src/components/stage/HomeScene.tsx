@@ -1,13 +1,14 @@
-import { MeshTransmissionMaterial } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { MathUtils, type Group, type InstancedMesh, type Mesh, type PerspectiveCamera } from 'three'
-import { prefersReducedMotion, ScrollTrigger } from '../../lib/motion'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { MathUtils, type Group, type InstancedMesh, type Material, type Mesh, type PerspectiveCamera } from 'three'
+import { ScrollTrigger } from '../../lib/motion'
 import { stageStore } from '../../lib/stageStore'
 import { buildCore, nodeMatrices } from './core'
 import { frame, useQuality } from './quality'
 import { heroRig } from './rig'
 import type { SceneProps } from './scenes'
+
+const TransmissionGlass = lazy(() => import('./TransmissionGlass'))
 
 /** Size of the core at scale 1 in world units (the tilted rune ring is the width, the hex rings the height). */
 const CORE_W = 4.8
@@ -28,6 +29,8 @@ export function HomeScene({ anchor }: SceneProps) {
   const core = useMemo(() => buildCore(), [])
   const root = useRef<Group>(null)
   const rig = useRef<Group>(null) // fit, scroll and dolly; faces the camera
+  const solid = useRef<Group>(null) // all but haze and motes: fades out on scroll
+  const crystal = useRef<Mesh>(null)
   const tilt = useRef<Group>(null) // pointer parallax and bob
   const spin = useRef<Group>(null)
   const rings = useRef<(Mesh | null)[]>([])
@@ -65,7 +68,7 @@ export function HomeScene({ anchor }: SceneProps) {
 
   // Pointer parallax: fine pointers only, never under reduced motion.
   useEffect(() => {
-    if (prefersReducedMotion() || !matchMedia('(hover: hover) and (pointer: fine)').matches) return
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return
     const move = (e: PointerEvent) => {
       pointer.current.tx = (e.clientX / innerWidth) * 2 - 1
       pointer.current.ty = (e.clientY / innerHeight) * 2 - 1
@@ -79,16 +82,17 @@ export function HomeScene({ anchor }: SceneProps) {
     root.current!.visible = visible
     if (!visible) return
     const dt = Math.min(delta, 1 / 20) // a resumed clock can hand over seconds
-    const t = clock.elapsedTime
+    const t = frame.still ? 8 : clock.elapsedTime // a still redrawn on scroll must not move on
     const { pull, intro, flash } = heroRig
     const cam = camera as PerspectiveCamera
     const unitsPerPx = (depth: number) => (2 * depth * Math.tan(MathUtils.degToRad(cam.fov / 2))) / size.height
     const b = box.current
     const out = smooth(MathUtils.clamp(pull, 0, 1))
+    const fade = 1 - MathUtils.smoothstep(pull, 0.45, 0.75) // gone before the About panel reaches it: only haze and motes stay
 
-    // Scroll: the core rises at a fifth of the scroll speed (the copy slides past it), pulls back and drifts aside on wide screens.
-    const sx = b.cx - scrollX + (size.width >= 1024 ? size.width * 0.16 * out : 0)
-    const sy = b.cy - (frame.still ? 0 : scrollY * 0.2)
+    // Scroll: the core rises at a fifth of the scroll speed (the copy slides past it) and pulls back. The still scrolls like the page.
+    const sx = b.cx - scrollX
+    const sy = b.cy - scrollY * (frame.still ? 1 : 0.2)
     const z = -3.2 * out
     const k = unitsPerPx(cam.position.z - z)
     const g = rig.current!
@@ -98,6 +102,7 @@ export function HomeScene({ anchor }: SceneProps) {
     field.current!.position.z = z * 0.6
 
     const p = pointer.current
+    if (frame.still) p.x = p.y = p.tx = p.ty = 0
     const damp = 1 - Math.exp(-dt / 0.4)
     p.x += (p.tx - p.x) * damp
     p.y += (p.ty - p.y) * damp
@@ -106,57 +111,49 @@ export function HomeScene({ anchor }: SceneProps) {
     spin.current!.rotation.y = t * 0.15
     rings.current.forEach((m, i) => void (m && (m.rotation.z = t * RINGS[i].speed)))
 
-    core.update(t, (1 - 0.85 * out) * intro, intro, flash, gl.getPixelRatio())
+    solid.current!.visible = fade > 0
+    ;(crystal.current!.material as Material).opacity = fade // the transmission glass (HIGH); the cheap one fades by uniform
+    core.update(t, (1 - 0.85 * out) * intro, fade, intro, flash, gl.getPixelRatio(), size.height * gl.getPixelRatio())
   })
 
   const { geo, mat } = core
   const real = spec.glass === 'transmission'
+  const cheap = <primitive object={mat.glassFront} attach="material" />
   return (
     <group ref={root}>
       <group ref={rig}>
         <mesh geometry={geo.haze} material={mat.haze} position-z={-1.8} renderOrder={-1} />
-        <group ref={tilt}>
-          <group ref={spin}>
-            {/* Without the composer the energy draws after the glass, or the glass would grey its tone-mapped glow (gap:1). */}
-            <mesh geometry={geo.energy} material={mat.energy} scale={0.42} renderOrder={post ? 1 : 4} />
-            {!real && <mesh geometry={geo.crystal} material={mat.glassBack} renderOrder={2} />}
-            <mesh geometry={geo.crystal} renderOrder={3}>
-              {real ? (
-                <MeshTransmissionMaterial
-                  samples={6}
-                  resolution={512}
-                  thickness={0.6}
-                  ior={1.45}
-                  chromaticAberration={0.06}
-                  anisotropicBlur={0.1}
-                  distortion={0.15}
-                  distortionScale={0.4}
-                  temporalDistortion={0.1}
-                  roughness={0.05}
-                  color="#d3faf6"
-                  attenuationColor="#2fd0c4"
-                  attenuationDistance={2.6}
-                  flatShading
-                />
-              ) : (
-                <primitive object={mat.glassFront} attach="material" />
-              )}
-            </mesh>
-            <lineSegments geometry={geo.edges} material={mat.edges} renderOrder={5} />
-            <mesh geometry={geo.halo} material={mat.halo} scale={0.66} renderOrder={6} />
-          </group>
-          {RINGS.map((r, i) => (
-            <group key={r.r} rotation={[r.tilt, r.yaw, 0]}>
-              <mesh ref={(m) => void (rings.current[i] = m)} geometry={i ? geo.ringB : geo.ringA} material={mat.gold}>
-                <instancedMesh ref={(m) => void (nodes.current[i] = m)} args={[geo.node, mat.node, 6]} />
+        <group ref={solid}>
+          <group ref={tilt}>
+            <group ref={spin}>
+              {/* Without the composer the energy draws after the glass, or the glass would grey its tone-mapped glow (gap:1). */}
+              <mesh geometry={geo.energy} material={mat.energy} scale={0.42} renderOrder={post ? 1 : 4} />
+              {!real && <mesh geometry={geo.crystal} material={mat.glassBack} renderOrder={2} />}
+              <mesh ref={crystal} geometry={geo.crystal} renderOrder={3}>
+                {real ? (
+                  <Suspense fallback={cheap}>
+                    <TransmissionGlass />
+                  </Suspense>
+                ) : (
+                  cheap
+                )}
               </mesh>
+              <lineSegments geometry={geo.edges} material={mat.edges} renderOrder={5} />
+              <mesh geometry={geo.halo} material={mat.halo} renderOrder={6} />
             </group>
-          ))}
-          <group rotation-x={-Math.PI / 2 + MathUtils.degToRad(14)} position-y={-0.18} scale={2.4}>
-            <mesh geometry={geo.rune} material={mat.rune} renderOrder={7} />
+            {RINGS.map((r, i) => (
+              <group key={r.r} rotation={[r.tilt, r.yaw, 0]}>
+                <mesh ref={(m) => void (rings.current[i] = m)} geometry={i ? geo.ringB : geo.ringA} material={mat.gold} renderOrder={1}>
+                  <instancedMesh ref={(m) => void (nodes.current[i] = m)} args={[geo.node, mat.node, 6]} />
+                </mesh>
+              </group>
+            ))}
+            <group rotation-x={-Math.PI / 2 + MathUtils.degToRad(14)} position-y={-0.18} scale={2.4}>
+              <mesh geometry={geo.rune} material={mat.rune} renderOrder={7} />
+            </group>
           </group>
+          <mesh geometry={geo.flare} material={mat.flare} renderOrder={8} frustumCulled={false} />
         </group>
-        <mesh geometry={geo.flare} material={mat.flare} renderOrder={8} frustumCulled={false} />
       </group>
       <group ref={field}>
         <points geometry={geo.motes} material={mat.motes} renderOrder={9} frustumCulled={false} />

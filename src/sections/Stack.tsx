@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { GoldButton, MagicButton } from '../components/ui/Button'
 import { Frame } from '../components/ui/Frame'
 import { Icon } from '../components/ui/Icon'
+import type { Project } from '../content/projects'
 import { LANES, tech, type Lane } from '../content/tech'
-import { mainsByUsage, projectsUsing, techById, techCount } from '../lib/content'
+import { mainsByUsage, projectsUsing, techById } from '../lib/content'
 import { formatHash, parseHash } from '../lib/hash'
 import { prefersReducedMotion } from '../lib/motion'
 import { scrollToId } from '../lib/scroll'
 import { stageStore, useStageScene } from '../lib/stageStore'
-import { draftBeats, matches, pairedWith, techFromRoute, usageLabel, type LaneFilter } from './stack/data'
+import { draftBeats, matches, NOT_LISTED, pairedWith, techFromRoute, usageLabel, type LaneFilter } from './stack/data'
 import { RoleGlyph } from './stack/glyphs'
 import { armIntro } from './stack/intro'
 import { playLockIn } from './stack/lockin'
@@ -35,12 +36,12 @@ export function Stack() {
   const intro = useRef<{ skip: () => void } | null>(null)
   /** Selector to focus once the next render is in the DOM (the box it lives in may still be inert now). */
   const focusNext = useRef('')
-  /** Bumped by every pick: a lock-in whose sheet is still on its way checks it before opening. */
-  const run = useRef(0)
+  /** Stops the LOCK IN effect in flight; a pick or the next LOCK IN calls it. */
+  const cancelLockIn = useRef(() => {})
   const pending = useRef(false)
   useStageScene('stack', stageBox)
 
-  const [selected, setSelected] = useState(() => techFromRoute(parseHash(location.hash)) ?? FEATURED)
+  const [selected, setSelected] = useState(FEATURED)
   const [focusId, setFocusId] = useState(selected)
   const [filter, setFilter] = useState<LaneFilter>('all')
   const [query, setQuery] = useState('')
@@ -54,9 +55,11 @@ export function Stack() {
   const visible = tech.filter((t) => matches(t, filter, query))
   const tabStop = visible.some((t) => t.id === focusId) ? focusId : visible[0]?.id
   const lockedTech = locked ? techById(locked) : undefined
+  const lockedUsed = locked ? projectsUsing(locked) : []
   const pairs = pairedWith(selected)
 
   useEffect(() => stageStore.selectTech(selected), [selected])
+  useEffect(() => () => cancelLockIn.current(), [])
   useLayoutEffect(() => {
     const target = focusNext.current
     if (!target) return
@@ -74,7 +77,7 @@ export function Stack() {
 
   /** `quiet`: the intro's own picks (no hash, no announcement, the draft keeps its header line). */
   function select(id: string, { quiet = false } = {}) {
-    run.current++
+    cancelLockIn.current()
     pending.current = false
     setSelected(id)
     setFocusId(id)
@@ -89,20 +92,20 @@ export function Stack() {
   function lockIn(id = selected) {
     if (sheet || pending.current || !root.current) return
     const t = techById(id)!
-    const inGrid = root.current.querySelector('.cs-pick')?.contains(document.activeElement)
-    const mine = ++run.current
+    cancelLockIn.current()
     pending.current = true
     setSelected(id)
     setFocusId(id)
     setLocked(id)
-    setMessage(`${t.name} locked in`)
     setLive(`${t.name} locked in. ${usageLabel(projectsUsing(id).length)}.`)
     history.replaceState(null, '', formatHash({ section: 'stack', item: id }))
-    playLockIn(root.current, id, () => {
-      if (run.current !== mine) return
-      pending.current = false
-      setSheet(true)
-      if (inGrid) focusNext.current = '.cs-sheet__title'
+    cancelLockIn.current = playLockIn(root.current, id, {
+      onName: () => setMessage(t.name),
+      open: () => {
+        pending.current = false
+        setSheet(true)
+        focusNext.current = '.cs-sheet__title' // it opens above the button and over the grid: the focus goes with it
+      },
     })
   }
 
@@ -147,14 +150,20 @@ export function Stack() {
       const id = a && techFromRoute(parseHash(a.getAttribute('href') ?? ''))
       if (!id || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       e.preventDefault()
-      history.pushState(null, '', formatHash({ section: 'stack', item: id }))
+      const hash = formatHash({ section: 'stack', item: id })
+      if (hash !== location.hash) history.pushState(null, '', hash)
+      if (a.closest('.cs-sheet')) focusNext.current = '.cs-grid [tabindex="0"]' // the pick closes the sheet the focus is in
       go(id, !root.current?.contains(a))
     }
-    const onHash = () => go(techFromRoute(parseHash(location.hash)), true)
+    // Closing a project goes back to the hash of the last pick: that is no visit to this section.
+    const onHash = (e: HashChangeEvent) => {
+      const from = parseHash(new URL(e.oldURL).hash)
+      if (from?.section !== 'projects' || !from.item) go(techFromRoute(parseHash(location.hash)), true)
+    }
     document.addEventListener('click', onClick)
     addEventListener('hashchange', onHash)
     const first = techFromRoute(parseHash(location.hash))
-    const raf = first ? requestAnimationFrame(() => scrollToId('stack')) : 0
+    const raf = first ? requestAnimationFrame(() => go(first, true)) : 0
     return () => {
       document.removeEventListener('click', onClick)
       removeEventListener('hashchange', onHash)
@@ -185,125 +194,69 @@ export function Stack() {
       <div className="cs-fx cs-glow" aria-hidden="true" />
       <div className="cs-fx cs-edge" aria-hidden="true" />
 
-      {/* LEFT: the five mains, then the selected technology's details */}
-      <div className="cs-left">
-        <section className="cs-team" aria-labelledby="cs-team-h">
-          <h3 id="cs-team-h" className="cs-colhead">
-            My mains
-          </h3>
-          <ol className="cs-cards">
-            {LANE_IDS.map((lane) => {
-              const m = MAINS.find((x) => x.lane === lane)!
-              return (
-                <li key={lane} className="cs-card" data-tech={m.tech.id}>
-                  <button
-                    type="button"
-                    className="cs-card__btn"
-                    aria-label={`${m.tech.name}, ${LANES[lane]}, ${usageLabel(m.count)}`}
-                    aria-pressed={selected === m.tech.id}
-                    onClick={() => select(m.tech.id)}
-                  >
-                    <span className="cs-card__bar" aria-hidden="true" />
-                    <span className="cs-card__pt" aria-hidden="true">
-                      <span className="cs-card__well">
-                        <TechMark tech={m.tech} className="cs-card__mark" />
-                      </span>
-                      <span className="cs-card__ring" />
-                      <span className="cs-card__pop" />
-                      <span className="cs-card__flash" />
-                    </span>
-                    <span className="cs-card__txt">
-                      <b className="cs-card__name">{m.tech.name}</b>
-                      <span className="cs-card__sub">
-                        <RoleGlyph role={lane} />
-                        <span className="cs-card__lane">{LANES[lane]}</span>
-                        <span className="cs-card__count">· {usageLabel(m.count)}</span>
-                        <span className="cs-card__declare">Declaring…</span>
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
-        </section>
-
-        <Frame as="section" tone="dim" corners className="cs-details" aria-labelledby="cs-details-h">
-          <div className="cs-det__head">
-            <span className="cs-det__crest" aria-hidden="true">
-              <TechMark tech={sel} />
-            </span>
-            <div className="cs-det__id">
-              <p className="cs-det__lane">
-                <RoleGlyph role={sel.lane} />
-                {LANES[sel.lane]}
-              </p>
-              <h3 id="cs-details-h" className="cs-det__name">
-                {sel.name}
-              </h3>
-            </div>
-          </div>
-          <dl className="cs-det__stats">
-            <div>
-              <dt>Projects</dt>
-              <dd className="hx-num">{used.length}</dd>
-            </div>
-            <div>
-              <dt>Paired with</dt>
-              <dd className="hx-num">{pairs.length}</dd>
-            </div>
-          </dl>
-          <p className="cs-det__blurb">{sel.blurb}</p>
-          <a className="hx-link cs-det__link" href={sel.url} target="_blank" rel="noopener noreferrer">
-            Official site <Icon name="external" className="size-4" />
-            <span className="sr-only">: {sel.name} (opens in a new tab)</span>
-          </a>
-        </Frame>
+      {/* LOCK IN's layers over the whole screen (lockin.ts) */}
+      <div className="cs-fx cs-strike" aria-hidden="true">
+        <i className="cs-dim" />
+        <i className="cs-blade cs-blade--l" />
+        <i className="cs-blade cs-blade--r" />
+        {Array.from({ length: 8 }, (_, i) => (
+          <i key={i} className="cs-shard" />
+        ))}
       </div>
 
-      {/* CENTRE: timer, splash (3D anchor), filters + search + grid / build sheet, LOCK IN */}
-      <div className="cs-centre">
-        <header className="cs-timer">
-          <p className="cs-msg">{message}</p>
-          <div className="cs-timer__row" aria-hidden="true">
-            <Wire />
-            <span className="cs-bar cs-bar--l">
-              <i className="cs-bar__glow" />
-              <i className="cs-bar__fill" />
-            </span>
-            <span className="cs-num">
-              <span className="cs-num__v" />
-              <svg className="cs-num__inf" viewBox="0 0 40 20">
-                <path d="M20 10c5.5-6.5 15-6.5 15 0s-9.5 6.5-15 0S10.5 3.5 5 10s9.5 6.5 15 0Z" fill="none" stroke="currentColor" strokeWidth="2" />
-              </svg>
-            </span>
-            <span className="cs-bar cs-bar--r">
-              <i className="cs-bar__glow" />
-              <i className="cs-bar__fill" />
-            </span>
-            <Wire flip />
-          </div>
-        </header>
+      {/* In reading order; stack.css places the areas (three columns wide, two on tablets, one on phones). */}
+      <h2 id="stack-title" className="cs-title">
+        Stack
+      </h2>
 
-        <div className="cs-view">
-          <div ref={stageBox} className="cs-stage" aria-hidden="true">
-            <div className="cs-poster">
-              <TechMark tech={sel} />
-            </div>
-            <div className="cs-flash" />
-            <div className="cs-burst" />
-          </div>
-          <p className="cs-plate">
-            <span className="cs-plate__lane">
-              <RoleGlyph role={sel.lane} />
-              {LANES[sel.lane]}
-            </span>
-            <b className="cs-plate__name">{sel.name}</b>
-            <span className="cs-plate__count">{usageLabel(used.length)}</span>
-          </p>
+      <header className="cs-timer">
+        <p className="cs-msg">{message}</p>
+        <div className="cs-timer__row" aria-hidden="true">
+          <Wire />
+          <span className="cs-bar cs-bar--l">
+            <i className="cs-bar__glow" />
+            <i className="cs-bar__fill" />
+          </span>
+          <span className="cs-num">
+            <span className="cs-num__v" />
+            <span className="cs-num__gem" />
+          </span>
+          <span className="cs-bar cs-bar--r">
+            <i className="cs-bar__glow" />
+            <i className="cs-bar__fill" />
+          </span>
+          <Wire flip />
         </div>
+      </header>
 
-        <div className="cs-deck">
+      {/* The splash: the 3D stage draws on .cs-stage */}
+      <div className="cs-view">
+        <div ref={stageBox} className="cs-stage" aria-hidden="true">
+          <div className="cs-poster">
+            <TechMark tech={sel} />
+          </div>
+          <div className="cs-flash" />
+          <div className="cs-burst" />
+        </div>
+        <p className="cs-plate">
+          <span className="cs-plate__lane">
+            <RoleGlyph role={sel.lane} />
+            {LANES[sel.lane]}
+          </span>
+          <b className="cs-plate__name">{sel.name}</b>
+          {used.length > 0 && <span className="cs-plate__count">{usageLabel(used.length)}</span>}
+        </p>
+        <div className="cs-banner" aria-hidden="true">
+          <span className="cs-banner__rule" />
+          <span className="cs-banner__txt">
+            <b />
+            <b className="cs-banner__glow" />
+          </span>
+          <span className="cs-banner__rule" />
+        </div>
+      </div>
+
+      <div className="cs-deck">
         <div className="cs-box">
           <div className="cs-pick" inert={sheet}>
             <div className="cs-gridhead">
@@ -386,17 +339,15 @@ export function Stack() {
               <>
                 <div className="cs-sheet__head">
                   <h3 className="cs-sheet__title" tabIndex={-1}>
-                    Built with {lockedTech.name}
+                    {lockedUsed.length ? `Built with ${lockedTech.name}` : lockedTech.name}
                   </h3>
                   <GoldButton onClick={pickAnother}>Pick another</GoldButton>
                 </div>
-                {projectsUsing(lockedTech.id).length ? (
+                {lockedUsed.length ? (
                   <ul className="cs-builds">
-                    {projectsUsing(lockedTech.id).map((p) => (
-                      <li key={p.slug} className="cs-build">
-                        <a className="cs-build__name" href={`#projects/${p.slug}`}>
-                          {p.name}
-                        </a>
+                    {lockedUsed.map((p, i) => (
+                      <li key={p.slug} className="cs-build" style={{ '--i': i } as CSSProperties}>
+                        <ProjectLink project={p} />
                         <ul className="cs-chips" aria-label={`${p.name} stack`}>
                           {p.stack.map((id) => (
                             <li key={id}>
@@ -410,7 +361,7 @@ export function Stack() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="cs-empty">No listed projects yet.</p>
+                  <p className="cs-empty">{NOT_LISTED}.</p>
                 )}
               </>
             )}
@@ -426,88 +377,152 @@ export function Stack() {
             {sheet ? 'Locked in' : 'Lock in'}
           </MagicButton>
         </div>
-        </div>
       </div>
 
-      {/* RIGHT: the title, what it shipped alongside, then the projects that use it */}
-      <div className="cs-right">
-        <div className="cs-title">
-          <h2 id="stack-title">Stack</h2>
-          <p>
-            Draft · {LANE_IDS.length} lanes · {techCount()} picks
-          </p>
-        </div>
+      <section className="cs-team" aria-labelledby="cs-team-h">
+        <h3 id="cs-team-h" className="cs-colhead">
+          My mains
+        </h3>
+        <ol className="cs-cards">
+          {LANE_IDS.map((lane) => {
+            const m = MAINS.find((x) => x.lane === lane)!
+            return (
+              <li key={lane} className="cs-card" data-tech={m.tech.id}>
+                <button
+                  type="button"
+                  className="cs-card__btn"
+                  aria-label={`${m.tech.name}, ${LANES[lane]}, ${usageLabel(m.count)}`}
+                  aria-pressed={selected === m.tech.id}
+                  onClick={() => select(m.tech.id)}
+                >
+                  <span className="cs-card__bar" aria-hidden="true" />
+                  <span className="cs-card__pt" aria-hidden="true">
+                    <span className="cs-card__well">
+                      <TechMark tech={m.tech} className="cs-card__mark" />
+                    </span>
+                    <span className="cs-card__ring" />
+                    <span className="cs-card__pop" />
+                    <span className="cs-card__flash" />
+                  </span>
+                  <span className="cs-card__txt">
+                    <b className="cs-card__name">{m.tech.name}</b>
+                    <span className="cs-card__sub">
+                      <RoleGlyph role={lane} />
+                      <span className="cs-card__lane">{LANES[lane]}</span>
+                      {m.count > 0 && <span className="cs-card__count">{usageLabel(m.count)}</span>}
+                      <span className="cs-card__declare">Declaring…</span>
+                    </span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      </section>
+
+      {pairs.length > 0 && (
         <section className="cs-pairs" aria-labelledby="cs-pairs-h">
           <h3 id="cs-pairs-h" className="cs-colhead">
             Paired with
           </h3>
-          {pairs.length ? (
-            <ol className="cs-cards">
-              {pairs.slice(0, 4).map(({ tech: t, n }) => (
-                <li key={t.id} className="cs-card cs-card--pair">
-                  <button type="button" className="cs-card__btn" aria-label={`${t.name}, shipped together in ${usageLabel(n)}`} onClick={() => select(t.id)}>
-                    <span className="cs-card__pt" aria-hidden="true">
-                      <span className="cs-card__well">
-                        <TechMark tech={t} className="cs-card__mark" />
-                      </span>
-                      <span className="cs-card__ring" />
+          <ol className="cs-cards">
+            {pairs.slice(0, 4).map(({ tech: t, n }) => (
+              <li key={t.id} className="cs-card cs-card--pair">
+                <button type="button" className="cs-card__btn" aria-labelledby={`cs-pair-${t.id}`} onClick={() => select(t.id)}>
+                  <span className="cs-card__pt" aria-hidden="true">
+                    <span className="cs-card__well">
+                      <TechMark tech={t} className="cs-card__mark" />
                     </span>
-                    <span className="cs-card__txt">
-                      <b className="cs-card__name">{t.name}</b>
-                      <span className="cs-card__sub">
-                        <span className="cs-card__lane">{LANES[t.lane]}</span>
-                        <span className="cs-card__count">· together in {n}</span>
-                        <RoleGlyph role={t.lane} />
-                      </span>
+                    <span className="cs-card__ring" />
+                  </span>
+                  <span id={`cs-pair-${t.id}`} className="cs-card__txt">
+                    <b className="cs-card__name">{t.name}</b>
+                    <span className="cs-card__sub">
+                      <span className="cs-card__lane">{LANES[t.lane]}</span>
+                      <span className="cs-card__count">together in {n}</span>
+                      <RoleGlyph role={t.lane} />
                     </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="cs-empty cs-pairs__none">Not shipped with another listed technology yet.</p>
-          )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
         </section>
-        <Frame as="section" tone="dim" corners className="cs-skins" aria-labelledby="cs-skins-h">
+      )}
+
+      {/* On wide screens it gives way once LOCK IN has opened the build sheet, which lists the same projects. */}
+      {used.length > 0 && (
+        <Frame as="section" tone="dim" corners className="cs-skins" data-away={sheet || undefined} aria-labelledby="cs-skins-h">
           <header className="cs-skins__head">
             <h3 id="cs-skins-h">Projects with {sel.name}</h3>
-            <span>{used.length || ''}</span>
+            <span>{used.length}</span>
           </header>
-          {used.length ? (
-            <ul className="cs-skins__list" data-lenis-prevent>
-              {used.map((p) => (
-                <li key={p.slug}>
-                  <a className="cs-skin" href={`#projects/${p.slug}`}>
-                    <span className="cs-skin__pic">
-                      <Emblem slug={p.slug} sizes="44px" />
-                    </span>
-                    <span className="cs-skin__txt">
-                      <b>{p.name}</b>
-                      <small>{p.tag}</small>
-                    </span>
-                    <Icon name="chevron-right" className="cs-skin__go" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="cs-empty">No listed projects yet.</p>
-          )}
+          <ul className="cs-skins__list" data-lenis-prevent>
+            {used.map((p) => (
+              <li key={p.slug}>
+                <ProjectLink project={p} />
+              </li>
+            ))}
+          </ul>
         </Frame>
-      </div>
+      )}
 
-      <div className="cs-banner" aria-hidden="true">
-        <span className="cs-banner__rule" />
-        <span className="cs-banner__txt">
-          <b />
-          <b className="cs-banner__glow" />
-        </span>
-        <span className="cs-banner__rule" />
-      </div>
+      <Frame as="section" tone="dim" corners className="cs-details" aria-labelledby="cs-details-h">
+        <div className="cs-det__head">
+          <span className="cs-det__crest" aria-hidden="true">
+            <TechMark tech={sel} />
+          </span>
+          <div className="cs-det__id">
+            <p className="cs-det__lane">
+              <RoleGlyph role={sel.lane} />
+              {LANES[sel.lane]}
+            </p>
+            <h3 id="cs-details-h" className="cs-det__name">
+              {sel.name}
+            </h3>
+          </div>
+        </div>
+        {used.length ? (
+          <dl className="cs-det__stats">
+            <div>
+              <dt>Projects</dt>
+              <dd className="hx-num">{used.length}</dd>
+            </div>
+            <div>
+              <dt>Paired with</dt>
+              <dd className="hx-num">{pairs.length}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="cs-det__none">{NOT_LISTED}</p>
+        )}
+        <p className="cs-det__blurb">{sel.blurb}</p>
+        <a className="hx-link cs-det__link" href={sel.url} target="_blank" rel="noopener noreferrer">
+          Official site <Icon name="external" className="size-4" />
+          <span className="sr-only">: {sel.name} (opens in a new tab)</span>
+        </a>
+      </Frame>
+
       <p className="sr-only" aria-live="polite">
         {live}
       </p>
     </section>
+  )
+}
+
+/** A project's row: emblem, name and tag. The projects panel and the build sheet share it. */
+function ProjectLink({ project: p }: { project: Project }) {
+  return (
+    <a className="cs-skin" href={`#projects/${p.slug}`}>
+      <span className="cs-skin__pic">
+        <Emblem slug={p.slug} sizes="44px" />
+      </span>
+      <span className="cs-skin__txt">
+        <b>{p.name}</b>
+        <small>{p.tag}</small>
+      </span>
+      <Icon name="chevron-right" className="cs-skin__go" />
+    </a>
   )
 }
 

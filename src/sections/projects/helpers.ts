@@ -2,6 +2,10 @@
 export const EMBLEM_SIZES = [256, 640] as const
 export const emblemSrc = (slug: string, size: number, ext: 'avif' | 'webp') => `/assets/projects/${slug}-${size}.${ext}`
 
+/** Screens of the live site made by scripts/shoot-projects.mjs: AVIF at two widths, WebP at the larger one. */
+export const SHOT_WIDTHS = { desktop: [640, 1280], phone: [320, 640] } as const
+export const shotSrc = (slug: string, n: number, width: number, ext: 'avif' | 'webp') => `/assets/projects/shots/${slug}-${n}-${width}.${ext}`
+
 /** Splits `list` into lobbies of `size`; the last one may be short. */
 export const lobbies = <T>(list: readonly T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size))

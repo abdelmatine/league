@@ -14,7 +14,12 @@ describe('content data', () => {
   it('follows the logo policy: 3D only for Angular and JS, no logo file for name-only marks', () => {
     expect(tech.filter((t) => t.policy === 'extrude').map((t) => t.id)).toEqual(['angular', 'javascript'])
     expect(tech.filter((t) => t.policy === 'name' && t.logo).map((t) => t.id)).toEqual([])
-    expect(tech.filter((t) => t.policy === 'name').map((t) => t.id).sort()).toEqual(['c', 'cpp', 'java', 'postgresql', 'qt', 'react', 'react-native', 'spring-boot'])
+    expect(tech.filter((t) => t.policy === 'name').map((t) => t.id).sort()).toEqual(['c', 'cpp', 'docker', 'ionic', 'java', 'postgresql', 'prisma', 'qt', 'react', 'react-native', 'spring-boot', 'tailwind'])
+  })
+
+  it('gives every shown project facts and somewhere to go', () => {
+    const weak = shownProjects().filter((p) => p.tag.length > 28 || p.built.length < 3 || !(p.link ?? p.repo)?.startsWith('https://'))
+    expect(weak.map((p) => p.slug)).toEqual([])
   })
 
   it('points each main at a tech of its own lane', () => {
@@ -26,22 +31,22 @@ describe('content helpers', () => {
   it('hides drafts', () => {
     const shown = shownProjects()
     expect(shown).toHaveLength(8)
-    expect(shown.map((p) => p.slug)).not.toEqual(expect.arrayContaining(['fixed-app', 'e-commerce', 'e-books']))
+    expect(shown.map((p) => p.slug)).not.toEqual(expect.arrayContaining(['mono', 'e-commerce', 'e-books']))
   })
 
   it('counts shown projects per tech and technologies', () => {
-    expect(projectsUsing('nextjs')).toHaveLength(5)
-    expect(projectsUsing('angular')).toHaveLength(0)
-    expect(techCount()).toBe(18)
+    expect(projectsUsing('nextjs')).toHaveLength(4)
+    expect(projectsUsing('spring-boot')).toHaveLength(0)
+    expect(techCount()).toBe(22)
   })
 
   it('orders mains by usage', () => {
     expect(mainsByUsage().map((m) => [m.tech.id, m.count])).toEqual([
-      ['nextjs', 5],
-      ['spring-boot', 3],
-      ['postgresql', 2],
-      ['react-native', 1],
-      ['typescript', 0],
+      ['typescript', 5],
+      ['nextjs', 4],
+      ['postgresql', 3],
+      ['nestjs', 2],
+      ['ionic', 1],
     ])
   })
 
@@ -52,7 +57,7 @@ describe('content helpers', () => {
   })
 
   it('counts covered lanes and dedupes credit lines', () => {
-    expect(lanesCovered()).toBe(4)
+    expect(lanesCovered()).toBe(5)
     const lines = creditLines()
     expect(new Set(lines).size).toBe(lines.length)
     expect(lines.filter((l) => l.includes('Meta Platforms'))).toHaveLength(1)

@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { MagicButton } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { Frame } from '../../components/ui/Frame'
@@ -8,9 +8,9 @@ import { formatClock } from '../../lib/playState'
 import { EMAIL_MAX, MESSAGE_MAX, NAME_MAX } from '../../lib/validate'
 
 type FieldState = ReturnType<typeof useField>
-export type Note = 'off' | 'fail' | 'declined' | 'lock' | 'bot'
+export type Note = 'copy' | 'kept' | 'fail' | 'declined' | 'lock' | 'bot'
 
-function Social({ id }: { id: 'linkedin' | 'github' }) {
+function Social({ id }: { id: 'linkedin' }) {
   const s = profile.socials.find((x) => x.id === id)
   return s ? (
     <a className="hx-link" href={s.url} target="_blank" rel="noopener noreferrer">
@@ -20,9 +20,14 @@ function Social({ id }: { id: 'linkedin' | 'github' }) {
 }
 
 const NOTES: Record<Note, ReactNode> = {
-  off: (
+  copy: (
     <>
-      Sending is not set up yet. Reach me on <Social id="linkedin" /> or <Social id="github" />.
+      Your browser did not allow the copy, so <b>your message is selected</b>: copy it, then paste it on <Social id="linkedin" />.
+    </>
+  ),
+  kept: (
+    <>
+      Nothing was sent. <b>Your message is still here</b> and copied: paste it on <Social id="linkedin" /> when you like.
     </>
   ),
   fail: (
@@ -59,38 +64,47 @@ const Wing = ({ right = false }) => (
 export function ContactForm(props: {
   fields: { name: FieldState; email: FieldState; message: FieldState }
   busy: boolean
-  configured: boolean
+  linkedin: boolean
   cooldown: number
   note: Note | null
   onSubmit: (e: FormEvent<HTMLFormElement>) => void
 }) {
-  const { fields, busy, configured, cooldown, note, onSubmit } = props
+  const { fields, busy, linkedin, cooldown, note, onSubmit } = props
   const { name, email, message } = fields
   // Blur-first, but tabbing past a field nobody has typed in is not an error yet.
-  const blur = (f: FieldState) => () => {
-    if (f.value || f.error) f.input.onBlur()
-  }
-  const state = !configured ? 'off' : busy ? 'queue' : cooldown > 0 ? 'sent' : 'send'
+  const [said, setSaid] = useState('')
+  const blur = (f: FieldState) => () => setSaid(f.value || f.error ? f.check() : '')
+  const state = busy ? 'queue' : cooldown > 0 ? 'sent' : 'send'
   const on = (s: string) => (state === s ? '' : undefined)
   return (
     <Frame corners className="cx-form" data-reveal="">
-      <form noValidate aria-labelledby="contact-form-title" onSubmit={onSubmit}>
+      {/* method=dialog: SEND before hydration does nothing, instead of reloading with the message in the address. */}
+      <form method="dialog" noValidate aria-labelledby="contact-form-title" onSubmit={onSubmit}>
         <header className="cx-form__head">
           <h3 id="contact-form-title" className="cx-form__title">
             Direct message
           </h3>
           <p className="cx-form__to">To {profile.name}</p>
         </header>
+        <p className="cx-form__need">{linkedin ? 'A message is needed. It goes out from your own LinkedIn account.' : 'All three fields are needed.'}</p>
         <div className="cx-form__grid">
-          <Field id="contact-name" label="Your name" name="name" autoComplete="name" maxLength={NAME_MAX} placeholder="What should I call you?" readOnly={busy} {...name.input} onBlur={blur(name)} />
-          <Field id="contact-email" label="Email" name="email" type="email" autoComplete="email" maxLength={EMAIL_MAX} placeholder="name@domain.com" readOnly={busy} {...email.input} onBlur={blur(email)} />
+          {!linkedin && (
+            <>
+              <Field id="contact-name" aria-required label="Your name" name="name" autoComplete="name" maxLength={NAME_MAX} placeholder="What should I call you?" readOnly={busy} {...name.input} onBlur={blur(name)} />
+              <Field id="contact-email" aria-required label="Email" name="email" type="email" autoComplete="email" maxLength={EMAIL_MAX} placeholder="name@domain.com" readOnly={busy} {...email.input} onBlur={blur(email)} />
+            </>
+          )}
           <div className="cx-msg">
-            <Field id="contact-message" multiline label="Message" name="message" maxLength={MESSAGE_MAX} placeholder="The project, the role or the idea. A few lines is enough." readOnly={busy} {...message.input} onBlur={blur(message)} />
-            <span className="cx-count" data-near={message.value.length > MESSAGE_MAX * 0.9 ? '' : undefined}>
+            <Field id="contact-message" multiline aria-required aria-describedby="contact-count" label="Message" name="message" maxLength={MESSAGE_MAX} placeholder="The project, the role or the idea. A few lines is enough." readOnly={busy} {...message.input} onBlur={blur(message)} />
+            <span id="contact-count" className="cx-count" data-near={message.value.length > MESSAGE_MAX * 0.9 ? '' : undefined}>
               {message.value.length} / {MESSAGE_MAX}
+              <span className="sr-only"> characters</span>
             </span>
           </div>
         </div>
+        <p className="sr-only" aria-live="polite">
+          {message.value.length >= MESSAGE_MAX ? 'Limit reached' : said}
+        </p>
         {/* Honeypot: hidden from people and assistive tech; form-filling bots fill it in. */}
         <div className="cx-hp" aria-hidden="true">
           <label htmlFor="contact-website">Leave this empty</label>
@@ -99,17 +113,13 @@ export function ContactForm(props: {
         <div className="cx-actions">
           <Wing />
           <MagicButton type="submit" size="lg" id="contact-send" className="cx-send" data-sfx="none" aria-disabled={state !== 'send' || undefined} aria-describedby="contact-note">
-            {state === 'off' ? (
-              'Sending is not set up'
-            ) : (
-              <span className="cx-send__stack">
-                <span data-on={on('send')}>Send</span>
-                <span data-on={on('queue')}>In queue</span>
-                <span data-on={on('sent')}>
-                  Sent <b className="cx-send__timer">{formatClock(cooldown + 999)}</b>
-                </span>
+            <span className="cx-send__stack">
+              <span data-on={on('send')}>{linkedin ? 'Send on LinkedIn' : 'Send'}</span>
+              <span data-on={on('queue')}>In queue</span>
+              <span data-on={on('sent')}>
+                Sent <b className="cx-send__timer">{formatClock(cooldown + 999)}</b>
               </span>
-            )}
+            </span>
           </MagicButton>
           <Wing right />
         </div>

@@ -1,17 +1,16 @@
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { Icon } from '../../components/ui/Icon'
 import type { Project } from '../../content/projects'
 import { DUR, gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from '../../lib/motion'
-import { Emblem } from './Emblem'
+import { Banner } from './Banner'
 import { centreOut, lobbies } from './helpers'
-import { TechChip } from './TechChip'
 
-// Banners per lobby: 5 from 1280 px, 3 from 768 px, 1 on phones.
+// Banners per lobby: 5 from 1280 px, 3 from 768 px; phones have them all in one row that scrolls.
 const QUERIES = [
   ['(min-width: 80rem)', 5],
   ['(min-width: 48rem)', 3],
 ] as const
-const visibleNow = () => QUERIES.find(([q]) => matchMedia(q).matches)?.[1] ?? 1
+const visibleNow = () => QUERIES.find(([q]) => matchMedia(q).matches)?.[1] ?? Infinity
 function onVisibleChange(cb: () => void) {
   const lists = QUERIES.map(([q]) => matchMedia(q))
   lists.forEach((l) => l.addEventListener('change', cb))
@@ -22,10 +21,10 @@ function onVisibleChange(cb: () => void) {
  *  `overwrite` kills a reveal still running on the same banners (a lobby change before the scroll reveal fired), so none
  *  is left half shown. The tween waits, paused, for the next tick, so the first frame paints the banners hidden: started
  *  at once, its clock would count from the last tick, and the click, the commit and a slow frame would eat banner 1's
- *  unroll and the gap to banner 2. */
+ *  unroll and the gap to banner 2. Banners further along a phone's row are just there. */
 function unroll(row: HTMLElement) {
   const t = gsap.fromTo(
-    row.querySelectorAll('.pb'),
+    [...row.children].filter((b) => b.getBoundingClientRect().left < innerWidth),
     { opacity: 0, scaleY: 0.2 },
     { opacity: 1, scaleY: 1, duration: DUR.slower, ease: 'settle', stagger: 0.25, overwrite: true, clearProps: 'opacity,transform', paused: true },
   )
@@ -34,11 +33,17 @@ function unroll(row: HTMLElement) {
 
 const step = (key: string) => (key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0)
 
-/** The projects as lobbies of short banners, filled centre-out. Pager: arrows, dots, arrow keys, swipe on touch.
- *  `current` (the open project) brings its lobby up, so a deep link has its banner behind the panel. */
+/** Banner `i` of a phone's row, by its share of the scroll: the banners are equally wide and each snaps to the centre. */
+const scrollToBanner = (row: HTMLElement, i: number, behavior: ScrollBehavior = 'instant') =>
+  row.scrollTo({ left: ((row.scrollWidth - row.clientWidth) * i) / Math.max(1, row.children.length - 1), behavior })
+
+/** The projects as lobbies of banners, filled centre-out. Pager: arrows, dots, arrow keys, swipe on tablets. Phones (and
+ *  the prerendered HTML) get one row of them all, in order, with native scroll snap.
+ *  `current` (the open project) brings its banner up, so it stands behind the panel. */
 export function Lobby({ projects, current }: { projects: readonly Project[]; current: string | null }) {
-  const visible = useSyncExternalStore(onVisibleChange, visibleNow)
-  const [first, setFirst] = useState(0) // index of the shown lobby's first project; survives a change of `visible`
+  const visible = Math.min(useSyncExternalStore(onVisibleChange, visibleNow, () => Infinity), projects.length)
+  const single = visible === projects.length
+  const [first, setFirst] = useState(0) // index of a project in the shown lobby, or of the one in view on phones; survives a change of `visible`
   const [synced, setSynced] = useState<string | null>(null)
   const [said, setSaid] = useState('')
   const row = useRef<HTMLUListElement>(null)
@@ -48,7 +53,7 @@ export function Lobby({ projects, current }: { projects: readonly Project[]; cur
   if (current !== synced) {
     setSynced(current)
     const i = projects.findIndex((p) => p.slug === current)
-    if (i >= 0) setFirst(i - (i % visible))
+    if (i >= 0) setFirst(i)
   }
 
   const pages = lobbies(projects, visible)
@@ -64,11 +69,29 @@ export function Lobby({ projects, current }: { projects: readonly Project[]; cur
   }
   const onKeys = (e: KeyboardEvent<HTMLElement>) => {
     const d = step(e.key)
-    if (!d || pages.length < 2) return
+    if (!d) return
     e.preventDefault()
+    if (single) {
+      const el = row.current!
+      const links = [...el.querySelectorAll<HTMLElement>('.pb__link')]
+      const next = links.indexOf(e.currentTarget) + d
+      if (!links[next]) return
+      links[next].focus({ preventScroll: true })
+      return scrollToBanner(el, next, prefersReducedMotion() ? 'instant' : 'smooth')
+    }
     go(page + d, e.currentTarget.classList.contains('pb__link') ? 'banner' : 'pager')
   }
   const swipe = useEffectEvent((d: number) => go(page + d))
+
+  // Phones: bring up the open project's banner, or the lobby's when the window narrows. Not on every scroll.
+  const bringUp = useEffectEvent(() => row.current && scrollToBanner(row.current, first))
+  useEffect(() => {
+    if (single) bringUp()
+  }, [single, current])
+  const onScroll = () => {
+    const el = row.current
+    if (el && single) setFirst(Math.round((el.scrollLeft / Math.max(1, el.scrollWidth - el.clientWidth)) * (projects.length - 1)))
+  }
 
   // Reveal once at 20% in view. The row is hidden only while JS has armed it (base.css reveal gate).
   useGSAP((_, contextSafe) => {
@@ -99,10 +122,10 @@ export function Lobby({ projects, current }: { projects: readonly Project[]; cur
     { dependencies: [first, visible] },
   )
 
-  // Swipe (touch and pen; mouse users have the arrows). The row follows the finger a little.
+  // Swipe between lobbies (touch and pen; mouse users have the arrows). The row follows the finger a little.
   useEffect(() => {
     const el = stage.current
-    if (!el) return
+    if (!el || single) return
     let id = -1
     let x0 = 0
     let y0 = 0
@@ -149,33 +172,32 @@ export function Lobby({ projects, current }: { projects: readonly Project[]; cur
       el.removeEventListener('pointercancel', up)
       el.removeEventListener('click', click, true)
     }
-  }, [])
+  }, [single])
 
-  const paged = pages.length > 1
   return (
     <>
       <div ref={stage} className="pj__stage">
-        {paged && (
+        {!single && (
           <button type="button" className="pj__arrow" aria-label="Previous lobby" onClick={() => go(page - 1)} onKeyDown={onKeys}>
             <Icon name="chevron-left" />
           </button>
         )}
-        <ul ref={row} className="pj__row" data-reveal="" aria-label={paged ? `Lobby ${page + 1} of ${pages.length}` : 'Lobby'}>
-          {centreOut(lobby).map((p) => (
+        <ul ref={row} className="pj__row" data-reveal="" aria-label={single ? 'Projects' : `Lobby ${page + 1} of ${pages.length}`} onScroll={onScroll}>
+          {(single ? lobby : centreOut(lobby)).map((p) => (
             <Banner key={p.slug} p={p} order={lobby.indexOf(p)} onKeyDown={onKeys} />
           ))}
         </ul>
-        {paged && (
+        {!single && (
           <button type="button" className="pj__arrow" aria-label="Next lobby" onClick={() => go(page + 1)} onKeyDown={onKeys}>
             <Icon name="chevron-right" />
           </button>
         )}
       </div>
-      {paged && (
-        <div className="pj__pager">
-          <span className="pj__count" aria-hidden="true">
-            Lobby <b>{page + 1}</b> / {pages.length}
-          </span>
+      <div className="pj__pager">
+        <span className="pj__count" aria-hidden="true">
+          {single ? 'Project' : 'Lobby'} <b>{(single ? first : page) + 1}</b> / {single ? projects.length : pages.length}
+        </span>
+        {!single && (
           <div className="pj__dots">
             {pages.map((_, i) => (
               <button
@@ -189,51 +211,11 @@ export function Lobby({ projects, current }: { projects: readonly Project[]; cur
               />
             ))}
           </div>
-          <p className="sr-only" aria-live="polite">
-            {said}
-          </p>
-        </div>
-      )}
-    </>
-  )
-}
-
-/** One short banner. The name is the link; its hit area covers the banner, and VIEW is its visible face. */
-function Banner({ p, order, onKeyDown }: { p: Project; order: number; onKeyDown: (e: KeyboardEvent<HTMLElement>) => void }) {
-  const chips = p.stack.slice(0, 3)
-  const more = p.stack.length - chips.length
-  return (
-    <li className="pb" data-order={order} style={{ '--accent': p.accent } as CSSProperties}>
-      <span className="pb__rod" aria-hidden="true" />
-      <span className="pb__cloth" aria-hidden="true" />
-      <div className="pb__body">
-        <span className="pj-crest pb__crest">
-          <Emblem slug={p.slug} sizes="(min-width: 48rem) 8rem, 10rem" />
-        </span>
-        <h3 className="pb__name">
-          <a className="pb__link" href={`#projects/${p.slug}`} data-slug={p.slug} onKeyDown={onKeyDown}>
-            {p.name}
-          </a>
-        </h3>
-        <p className="pb__tag">{p.tag}</p>
-        <ul className="pb__stack" aria-label="Stack">
-          {chips.map((id) => (
-            <li key={id}>
-              <TechChip id={id} />
-            </li>
-          ))}
-          {more > 0 && (
-            <li className="pb__more">
-              <span aria-hidden="true">+{more}</span>
-              <span className="sr-only">{more} more</span>
-            </li>
-          )}
-        </ul>
-        <span className="hx-btn hx-btn--gold pb__view" aria-hidden="true">
-          <span className="hx-btn__fx" />
-          View
-        </span>
+        )}
+        <p className="sr-only" aria-live="polite">
+          {said}
+        </p>
       </div>
-    </li>
+    </>
   )
 }

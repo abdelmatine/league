@@ -16,7 +16,6 @@ import {
   PlaneGeometry,
   RingGeometry,
   ShaderMaterial,
-  TorusGeometry,
   Vector2,
   Vector3,
   type Material,
@@ -29,18 +28,21 @@ import * as glsl from './shaders'
 function palette() {
   const css = getComputedStyle(document.documentElement)
   const c = (name: string) => new Color(css.getPropertyValue(`--color-${name}`).trim() || '#ffffff')
-  return { deep: c('teal-700'), teal: c('teal-300'), hot: c('teal-100'), gold: c('gold-300'), glyph: c('gold-200'), haze: c('teal-500') }
+  return { teal: c('teal-300'), hot: c('teal-100'), gold: c('gold-300'), glyph: c('gold-200'), haze: c('teal-500') }
 }
 const hdr = (c: Color, k: number) => c.clone().multiplyScalar(k)
 
 /** Light levels by render path. The composer values start from gap-results gap:1 (MID) and were re-tuned for our
  *  shaders by eye against the home mockup; without the composer everything is tone mapped per material, so the
- *  energy runs hotter, the halo widens (power < 1 stands in for bloom) and the glass thickens. */
+ *  energy runs hotter, the halo widens (a slower fall-off stands in for bloom) and the glass thickens. */
 export const LOOK = {
-  post: { energy: 1.05, vein: 2.6, halo: 3.2, haloPower: 3, glass: 0.3, motes: 2, rune: 1.2, flare: 0.5 },
-  direct: { energy: 1.15, vein: 2.4, halo: 2.4, haloPower: 0.8, glass: 0.4, motes: 3, rune: 1.2, flare: 0.65 },
+  post: { energy: 1, vein: 2.2, halo: 1.9, haloFall: 4.5, glass: 0.3, motes: 2, rune: 1.2, flare: 0.5 },
+  direct: { energy: 1.1, vein: 2, halo: 1.6, haloFall: 3.4, glass: 0.4, motes: 3, rune: 1.2, flare: 0.65 },
 }
 
+/** Teal light behind the core, just under the bloom threshold. */
+const HAZE = 0.34
+const EDGES = 0.22 // opacity of the crystal's edge lines
 const MOTES = 3000 // the HIGH count; lower tiers draw a prefix
 const BOX = new Vector3(14, 9, 7)
 
@@ -71,6 +73,31 @@ function motesGeometry() {
   return g
 }
 
+/** Hexagon of six quads that the vertex shader turns to the camera and widens: a smooth-edged gold tube (HEX_VERT). */
+function hexGeometry(r: number) {
+  const corner = (i: number) => new Vector3(Math.cos((i / 6) * Math.PI * 2) * r, Math.sin((i / 6) * Math.PI * 2) * r, 0)
+  const pos: number[] = []
+  const dir: number[] = []
+  const side: number[] = []
+  const index: number[] = []
+  for (let i = 0; i < 6; i++) {
+    const [a, b] = [corner(i), corner(i + 1)]
+    const d = b.clone().sub(a).normalize()
+    for (const [end, s] of [[a, -1], [a, 1], [b, -1], [b, 1]] as const) {
+      pos.push(...end)
+      dir.push(...d)
+      side.push(s)
+    }
+    index.push(...[0, 1, 2, 2, 1, 3].map((k) => i * 4 + k))
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
+  g.setAttribute('aDir', new BufferAttribute(new Float32Array(dir), 3))
+  g.setAttribute('aSide', new BufferAttribute(new Float32Array(side), 1))
+  g.setIndex(index)
+  return g
+}
+
 /** Teal crystal nodes on the six corners of a hex ring. */
 export function nodeMatrices(r: number) {
   const m = new Matrix4()
@@ -91,18 +118,18 @@ export function buildCore() {
     edges: new EdgesGeometry(crystal, 1),
     energy: new IcosahedronGeometry(1, 24),
     halo: new IcosahedronGeometry(1, 6),
-    ringA: new TorusGeometry(1.45, 0.02, 4, 6), // 4 x 6 segments: a hexagon with a diamond cross-section
-    ringB: new TorusGeometry(1.75, 0.02, 4, 6),
+    ringA: hexGeometry(1.45),
+    ringB: hexGeometry(1.75),
     node: new OctahedronGeometry(0.055),
     rune: new RingGeometry(0.78, 0.99, 192, 1), // the glyph band and the tick dial, not a full quad
     flare: new PlaneGeometry(4.4, 4.4),
-    haze: new PlaneGeometry(11, 11),
+    haze: new PlaneGeometry(15, 15),
     motes: motesGeometry(),
   }
 
   const glass = (side: Side) =>
     new ShaderMaterial({
-      uniforms: { uTint: { value: hdr(p.teal, 0.3) }, uRim: { value: hdr(p.teal, side === BackSide ? 0.45 : 1.3) }, uOpacity: { value: LOOK.post.glass }, uSpec: { value: 0.6 } },
+      uniforms: { uTint: { value: hdr(p.teal, 0.3) }, uRim: { value: hdr(p.teal, side === BackSide ? 0.45 : 1.3) }, uOpacity: { value: LOOK.post.glass }, uSpec: { value: 0.3 } },
       vertexShader: glsl.VIEW_VERT,
       fragmentShader: glsl.GLASS_FRAG,
       side,
@@ -117,15 +144,15 @@ export function buildCore() {
         uTime: { value: 0 },
         uIntensity: { value: LOOK.post.energy },
         uVein: { value: LOOK.post.vein },
-        uDeep: { value: p.deep.clone().lerp(new Color('#01080f'), 0.45) }, // darker deep + cyan hot: plasma depth, not a white blur
         uTeal: { value: p.teal },
-        uHot: { value: p.hot.clone().lerp(p.teal, 0.5) },
+        uHot: { value: p.hot },
       },
       vertexShader: glsl.ENERGY_VERT,
       fragmentShader: glsl.ENERGY_FRAG,
+      ...additive,
     }),
     halo: new ShaderMaterial({
-      uniforms: { uColor: { value: p.teal }, uPower: { value: LOOK.post.haloPower }, uIntensity: { value: LOOK.post.halo } },
+      uniforms: { uColor: { value: p.teal }, uFall: { value: LOOK.post.haloFall }, uIntensity: { value: LOOK.post.halo } },
       vertexShader: glsl.VIEW_VERT,
       fragmentShader: glsl.HALO_FRAG,
       side: BackSide,
@@ -133,13 +160,16 @@ export function buildCore() {
     }),
     glassBack: glass(BackSide),
     glassFront: glass(FrontSide),
-    edges: new LineBasicMaterial({ color: hdr(p.teal, 2.2), opacity: 0.22, ...additive }),
+    edges: new LineBasicMaterial({ color: hdr(p.teal, 2.2), opacity: EDGES, ...additive }),
     gold: new ShaderMaterial({
-      uniforms: { uGold: { value: p.gold }, uRimColor: { value: p.teal }, uGlint: { value: 1.6 } },
-      vertexShader: glsl.VIEW_VERT,
+      uniforms: { uGold: { value: p.gold }, uRimColor: { value: p.teal }, uGlint: { value: 1.6 }, uRadius: { value: 0.015 }, uBuffer: { value: 1 }, uOpacity: { value: 1 } },
+      vertexShader: glsl.HEX_VERT,
       fragmentShader: glsl.GOLD_FRAG,
+      side: DoubleSide,
+      transparent: true,
+      depthWrite: false,
     }),
-    node: new MeshBasicMaterial({ color: hdr(p.teal, 2.4) }),
+    node: new MeshBasicMaterial({ color: hdr(p.teal, 2.4), transparent: true }),
     rune: new ShaderMaterial({
       uniforms: { uTime: { value: 0 }, uProgress: { value: 1 }, uColor: { value: p.glyph }, uIntensity: { value: LOOK.post.rune } },
       vertexShader: glsl.PLANE_VERT,
@@ -169,7 +199,7 @@ export function buildCore() {
       ...additive,
     }),
     haze: new ShaderMaterial({
-      uniforms: { uColor: { value: hdr(p.haze, 0.8) }, uIntensity: { value: 0.22 } },
+      uniforms: { uColor: { value: hdr(p.haze, 0.8) }, uIntensity: { value: HAZE } },
       vertexShader: glsl.PLANE_VERT,
       fragmentShader: glsl.HAZE_FRAG,
       ...additive,
@@ -190,26 +220,29 @@ export function buildCore() {
         e.needsUpdate = true
       }
       geo.motes.setDrawRange(0, spec.particles)
-      mat.halo.uniforms.uPower.value = look.haloPower
-      mat.glassBack.uniforms.uOpacity.value = mat.glassFront.uniforms.uOpacity.value = look.glass
+      mat.halo.uniforms.uFall.value = look.haloFall
       mat.flare.uniforms.uLow.value = post ? 0 : 1
     },
-    /** Per-frame uniforms. glow: 0..1 (dims on scroll), intro: 0..1 (entrance), flash: 0..1 (accept beat). */
-    update(t: number, glow: number, intro: number, flash: number, pixelRatio: number) {
+    /** Per-frame uniforms. glow: 0..1 (dims on scroll), fade: 0..1 (the core, not haze and motes), intro: 0..1 (entrance), flash: 0..1 (accept beat). */
+    update(t: number, glow: number, fade: number, intro: number, flash: number, pixelRatio: number, bufferHeight: number) {
       const u = (m: ShaderMaterial) => m.uniforms
       u(mat.energy).uTime.value = t
-      u(mat.energy).uIntensity.value = look.energy * (glow * (1 + 0.08 * Math.sin(t * 1.5)) + flash * 1.6)
+      u(mat.energy).uIntensity.value = look.energy * (glow * (1 + 0.08 * Math.sin(t * 1.5)) + flash * 1.6) * fade
       u(mat.energy).uVein.value = look.vein
-      u(mat.halo).uIntensity.value = look.halo * glow
+      u(mat.halo).uIntensity.value = look.halo * glow * fade
+      u(mat.glassBack).uOpacity.value = u(mat.glassFront).uOpacity.value = look.glass * fade
+      mat.edges.opacity = EDGES * fade
+      mat.node.opacity = u(mat.gold).uOpacity.value = fade
+      u(mat.gold).uBuffer.value = bufferHeight
       u(mat.rune).uTime.value = t
       u(mat.rune).uProgress.value = Math.min(1, Math.max(0, intro * 1.25 - 0.1))
-      u(mat.rune).uIntensity.value = look.rune * (0.35 + 0.65 * glow)
+      u(mat.rune).uIntensity.value = look.rune * (0.35 + 0.65 * glow) * fade
       u(mat.motes).uTime.value = t
       u(mat.motes).uPixelRatio.value = pixelRatio
       u(mat.motes).uIntensity.value = look.motes * (0.3 + 0.7 * glow) * intro
       u(mat.flare).uTime.value = t
-      u(mat.flare).uIntensity.value = look.flare * glow + flash * 1.5
-      u(mat.haze).uIntensity.value = 0.22 * glow
+      u(mat.flare).uIntensity.value = (look.flare * glow + flash * 1.5) * fade
+      u(mat.haze).uIntensity.value = HAZE * glow
     },
     dispose() {
       Object.values(geo).forEach((g) => g.dispose())

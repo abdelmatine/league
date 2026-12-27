@@ -3,8 +3,11 @@ import { mainsByUsage, projectsUsing, shownProjects, techById } from '../../lib/
 
 export type LaneFilter = Lane | 'all'
 
+/** The one line a technology without a shown project gets. */
+export const NOT_LISTED = 'Not in a listed project yet'
+
 /** Usage line for a tech: real counts only, never a rating. */
-export const usageLabel = (n: number) => (n ? `${n} project${n === 1 ? '' : 's'}` : 'No listed projects yet')
+export const usageLabel = (n: number) => (n ? `${n} project${n === 1 ? '' : 's'}` : NOT_LISTED)
 
 export { monogram } from '../../lib/content'
 

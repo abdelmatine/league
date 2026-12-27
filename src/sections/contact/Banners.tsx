@@ -1,17 +1,14 @@
 import type { HTMLAttributes, ReactNode } from 'react'
 import { Crest } from '../../components/ui/Crest'
 import { Icon } from '../../components/ui/Icon'
+import { Sigil } from '../../components/ui/Sigil'
 import { profile } from '../../content/profile'
-import { lanes, lanesCovered, shownProjects, techCount } from '../../lib/content'
+import { lanes, lanesCovered } from '../../lib/content'
+import '../projects/projects.css' // the lobby banner's rod, cloth and trim
 
 export type VisitorStatus = 'idle' | 'ready' | 'queue' | 'found' | 'sent'
 const STATUS: Record<VisitorStatus, string> = { idle: 'Not ready', ready: 'Ready', queue: 'In queue', found: 'Match found', sent: 'Message sent' }
 
-const TOKENS = [
-  { value: shownProjects().length, label: 'Projects' },
-  { value: techCount(), label: 'Tech' },
-  { value: lanesCovered(), label: 'Lanes' },
-]
 /** Same XP ring as the header crest: share of lanes the shown projects cover. */
 const XP = lanesCovered() / lanes().length
 
@@ -30,25 +27,40 @@ const Glyph = ({ name }: { name: string }) => (
   </svg>
 )
 
-/** Lobby banner: rod, flag with a chevron foot, cloth sheen. */
+/** A lobby banner that grows with the form beside it: the same rod and cloth, its trim split into a head and a tail. */
 function Banner({ children, className, ...rest }: HTMLAttributes<HTMLElement> & { children: ReactNode }) {
   return (
     <article className={`bn ${className}`} data-reveal="" {...rest}>
-      <span className="bn__rod" aria-hidden="true" />
-      <div className="bn__flag">
-        <div className="bn__body">
-          {children}
-          <span className="bn__flash" aria-hidden="true" />
-        </div>
+      <span className="pb__rod" aria-hidden="true" />
+      <span className="pb__cloth" aria-hidden="true" />
+      <div className="bn__body">
+        {children}
+        <span className="bn__flash" aria-hidden="true" />
       </div>
+      <span className="bn__trim" aria-hidden="true">
+        <svg className="bn__tail" viewBox="0 0 196 70" fill="none" stroke="currentColor">
+          <path d="M7-2000V41L98 62.8 189 41V-2000" opacity={0.5} />
+          <path d="M15 12 98 32 181 12" opacity={0.6} />
+          <path d="M31 5 98 21 165 5" opacity={0.35} />
+          <path className="pb__gem" d="M98 38l6 10-6 10-6-10Z" />
+          <path className="pb__core" d="M98 42.5l3.2 5.5-3.2 5.5-3.2-5.5Z" />
+        </svg>
+      </span>
+      <svg className="bn__head" viewBox="0 0 196 36" fill="none" stroke="currentColor" aria-hidden="true">
+        <path d="M7 21H189" opacity={0.5} />
+        <path d="M28 12l3 3-3 3-3-3ZM62 12l3 3-3 3-3-3ZM134 12l3 3-3 3-3-3ZM168 12l3 3-3 3-3-3Z" fill="currentColor" stroke="none" opacity={0.7} />
+        <path className="pb__gem" d="M98 15l6 10-6 10-6-10Z" />
+        <path className="pb__core" d="M98 19.5l3.2 5.5-3.2 5.5-3.2-5.5Z" />
+      </svg>
     </article>
   )
 }
 
 /** The owner, ready, and the visitor's slot, which fills as the form fields pass. */
-export function Banners({ name, checks, status }: { name: string; checks: { name: boolean; mail: boolean; message: boolean }; status: VisitorStatus }) {
+export function Banners({ name, checks, status }: { name: string; checks: Record<string, boolean>; status: VisitorStatus }) {
   const visitor = name.trim()
-  const passed = Object.values(checks).filter(Boolean).length
+  const needed = Object.values(checks)
+  const passed = needed.filter(Boolean).length
   return (
     <div className="cx-banners">
       <Banner className="bn--owner" aria-labelledby="contact-owner">
@@ -71,19 +83,14 @@ export function Banners({ name, checks, status }: { name: string; checks: { name
             </li>
           ))}
         </ul>
-        <ul className="bn__tokens">
-          {TOKENS.map((t) => (
-            <li key={t.label}>
-              <b className="bn__tok">{t.value}</b>
-              <small>{t.label}</small>
-            </li>
-          ))}
-        </ul>
+        <span className="bn__foot" aria-hidden="true">
+          <Sigil />
+        </span>
       </Banner>
 
       {/* A mirror of the form for sighted visitors; the fields carry the real state. */}
       <Banner className="bn--you" aria-hidden="true" data-status={status}>
-        <Crest className={`bn__crest bn__slot${visitor ? '' : ' is-empty'}`} initials={visitor ? visitor[0].toUpperCase() : '+'} xp={passed / 3} />
+        <Crest className={`bn__crest bn__slot${visitor ? '' : ' is-empty'}`} initials={visitor ? visitor[0].toUpperCase() : '+'} xp={passed / needed.length} />
         <div className="bn__id">
           <p className="bn__name">{visitor || 'You'}</p>
           <p className="bn__role">Visitor</p>
@@ -93,19 +100,21 @@ export function Banners({ name, checks, status }: { name: string; checks: { name
           </p>
         </div>
         <ul className="bn__pos">
-          <li className={checks.mail ? 'is-lit' : undefined}>
-            <Glyph name="mail" />
-          </li>
-          <li className={checks.message ? 'is-lit' : undefined}>
-            <Glyph name="message" />
-          </li>
+          {['mail', 'message'].map(
+            (k) =>
+              k in checks && (
+                <li key={k} className={checks[k] ? 'is-lit' : undefined}>
+                  <Glyph name={k} />
+                </li>
+              ),
+          )}
         </ul>
-        <div className="bn__ready" data-on={passed === 3 || status === 'sent' ? '' : undefined}>
-          <span className="bn__tok bn__tok--lg">
+        <span className="bn__foot" data-on={passed === needed.length || status === 'sent' ? '' : undefined}>
+          <Sigil />
+          <span className="bn__tok">
             <Icon name="check" />
           </span>
-          <small>All set</small>
-        </div>
+        </span>
       </Banner>
     </div>
   )

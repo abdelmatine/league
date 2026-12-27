@@ -2,10 +2,10 @@ import { EMBLEM_SIZES, emblemSrc } from './helpers'
 
 const set = (slug: string, ext: 'avif' | 'webp') => EMBLEM_SIZES.map((s) => `${emblemSrc(slug, s, ext)} ${s}w`).join(', ')
 
-/** A project's framed square emblem: AVIF with a WebP fallback, lazy. `sizes` is its CSS width. */
-export function Emblem({ slug, sizes, alt = '', className = '' }: { slug: string; sizes: string; alt?: string; className?: string }) {
+/** A project's framed square emblem: AVIF with a WebP fallback, lazy unless told. `sizes` is its CSS width. */
+export function Emblem({ slug, sizes, loading = 'lazy' }: { slug: string; sizes: string; loading?: 'lazy' | 'eager' }) {
   return (
-    <picture className={className}>
+    <picture>
       <source type="image/avif" srcSet={set(slug, 'avif')} sizes={sizes} />
       <img
         src={emblemSrc(slug, EMBLEM_SIZES[0], 'webp')}
@@ -13,8 +13,8 @@ export function Emblem({ slug, sizes, alt = '', className = '' }: { slug: string
         sizes={sizes}
         width={EMBLEM_SIZES[0]}
         height={EMBLEM_SIZES[0]}
-        alt={alt}
-        loading="lazy"
+        alt=""
+        loading={loading}
         decoding="async"
         draggable={false}
       />

@@ -2,13 +2,13 @@
 @layer components {
   .ab {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2.5rem;
     margin-top: 2rem;
   }
   @media (width >= 64rem) {
     .ab {
       grid-template-columns: 14.75rem minmax(0, 1fr);
-      align-items: start;
       gap: clamp(2rem, 4vw, 3.75rem);
     }
   }
@@ -66,15 +66,17 @@
   /* ---------- Bio, mains, counters ---------- */
   .ab-main {
     display: grid;
-    align-content: start;
+    align-content: space-between; /* first and last row level with the card's */
     gap: 2.25rem;
     min-width: 0;
   }
+  .ab-bio {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); /* side by side once both have a good measure */
+    gap: 0.75rem 2.5rem;
+  }
   .ab-bio p {
     max-width: 68ch;
-  }
-  .ab-bio p + p {
-    margin-top: 0.75rem;
   }
   .ab-rule {
     display: flex;
@@ -89,8 +91,8 @@
   }
   .ab-mains {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-    gap: 1.5rem 0.75rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr)); /* one per lane */
+    gap: 1.5rem 0.5rem;
     margin-top: 1.25rem;
   }
   .ab-mains li {
@@ -126,6 +128,7 @@
   }
   .ab-stats li {
     display: grid;
+    align-content: start;
     gap: 0.25rem;
   }
   .ab-stats__n {
@@ -138,5 +141,95 @@
     line-height: var(--text-label--line-height);
     letter-spacing: var(--tracking-label);
     text-transform: uppercase;
+  }
+
+  /* ---------- Below desktop the card is a player strip on the same cloth (the hero has just shown the name) ---------- */
+  @media (width < 80rem) {
+    .ab-mains__name {
+      font-size: 0.875rem;
+      letter-spacing: 0.04em;
+    }
+  }
+  @media (width < 64rem) {
+    .ab {
+      gap: 1.75rem;
+      margin-top: 1.25rem;
+    }
+    .ab-card {
+      --accent: var(--color-teal-900); /* the name stands on the cloth's bright part here */
+      --tail: 0px;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      column-gap: 1.25rem;
+      width: 100%;
+      padding: 1rem 1.125rem;
+      text-align: left;
+      filter: none;
+    }
+    .ab-card > .pb__rod {
+      display: none;
+    }
+    .ab-card .hx-crest {
+      --size: 5rem;
+      grid-row: 1 / span 3;
+    }
+    .ab-card__name {
+      align-self: end;
+      margin-top: 0;
+      font-size: 1.125rem;
+    }
+    .ab-card__title,
+    .ab-card__sub {
+      margin-top: 0.125rem;
+    }
+    .ab-card__title {
+      letter-spacing: 0.08em;
+    }
+    .ab-card__sub {
+      align-self: start;
+    }
+    .ab-card__cv {
+      grid-column: 1 / -1;
+      margin-top: 1rem;
+    }
+  }
+
+  /* ---------- Phones: mains are rows ---------- */
+  @media (width < 48rem) {
+    .ab-card {
+      column-gap: 1rem;
+      padding: 0.875rem;
+    }
+    .ab-card__name {
+      font-size: 1rem;
+    }
+    .ab-mains {
+      grid-template-columns: 1fr;
+      gap: 0.5rem;
+    }
+    .ab-mains li {
+      grid-template-columns: auto 1fr;
+      justify-items: start;
+      align-content: center;
+      gap: 0 0.875rem;
+      text-align: left;
+    }
+    .ab-mains .tc {
+      --tc: 3rem;
+      grid-row: span 2;
+      margin: 0;
+    }
+    .ab-mains__name {
+      align-self: end;
+    }
+    .ab-stats {
+      grid-template-columns: repeat(3, auto);
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .ab-stats__label {
+      letter-spacing: 0.06em;
+    }
   }
 }

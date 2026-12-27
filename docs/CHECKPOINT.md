@@ -5,7 +5,18 @@
 > - **Mockups:** run one screen per session. The resume steps below are replaced by the backlog's T10–T13, which use `docs/checkpoints/mockups-resume.workflow.js` with `args.only`.
 > - **Research:** `docs/checkpoints/research-resume.workflow.js` is superseded by T01 (decision log).
 
-## State on 2026-11-22 (latest)
+## State on 2026-12-27 (latest)
+
+Season 2 (owner request of 2026-12-26: upgrade everything, "go full in") is built and went out as one commit on the branch `season-2`, with a pull request. The owner decides on the merge. Decisions are in `docs/DECISIONS.md` → Season 2 and Project facts; what is left is in `docs/BACKLOG.md` → Next up.
+
+- **Hero:** white-hot core, clean gold rings, light over the upper half, winged buttons, lighter name.
+- **About:** cloth card, five mains in one row, counters that print their real values.
+- **Projects:** full-height lobby with trimmed banners, a snap row on phones, one detail page per project with real screens, facts, stack and links. A plain list for paper and for pages without JavaScript.
+- **Stack:** every technology on one screen, gold plinth with rune ring and light cone, LOCK IN across the whole screen.
+- **Contact:** works without EmailJS keys through LinkedIn; ready check, toasts and form are usable by keyboard and screen reader.
+- **Loading:** prerendered page, sections laid out in idle slices, 3D late on touch devices. Lighthouse on the same PC, phone profile: performance 45 and 48 on the live site, 56, 68 and 69 on this branch; blocking time from 2.6–5.2 s to 0.7–1.6 s; largest paint from 4.1–4.7 s to 3.4–4.0 s; accessibility, best practices and SEO stay at 100.
+
+## State on 2026-11-22
 
 2026-11-23: PR #5 merged and live (banners one by one, in-queue music with its notice). Open: the font pick (`docs/BACKLOG.md` → Next up 3b), EmailJS keys, content, real-device checks.
 

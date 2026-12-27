@@ -1,5 +1,8 @@
 import {
   AdditiveBlending,
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -9,14 +12,18 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  OctahedronGeometry,
   PlaneGeometry,
   PMREMGenerator,
+  Points,
   RingGeometry,
   ShaderMaterial,
+  Sphere,
   SRGBColorSpace,
   TorusGeometry,
   Vector3,
   type Material,
+  type Object3D,
   type Texture,
   type WebGLRenderer,
 } from 'three'
@@ -26,6 +33,8 @@ import { techById } from '../../../lib/content'
 import { DUR, gsap } from '../../../lib/motion'
 import { monogram } from '../../../sections/stack/data'
 import { LOGOS3D, type Logo3D } from '../../../sections/stack/logos3d'
+import { frame } from '../quality'
+import { PLANE_VERT, RUNE_FRAG } from '../shaders'
 import { logoGeometry } from './logoGeometry'
 
 /** World units spanned by the anchor's height (placeOnAnchor). */
@@ -33,17 +42,21 @@ export const WORLD_H = 3.4
 const HOLDER_Y = 0.3
 const PED_Y = -0.98
 const TOKEN_R = 0.8
+const BEAM_H = 2.1
+const BEAM = 0.22 // peak opacity of the light cone at rest
+const RUNE = 1.5
+const GEM = 2.4 // over the bloom threshold
+const MOTES = 40
 const LOGO_W = 1.62
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
-// ---------- dissolve: object-space noise discard with a hot edge (3d-logos §4.3), plus a lock-in flash ----------
+// ---------- dissolve: object-space noise discard with a hot edge (3d-logos §4.3) ----------
 interface Fx {
   uProgress: { value: number }
   uEdge: { value: number }
   uEdgeColor: { value: Color }
   uScale: { value: number }
-  uFlash: { value: number }
 }
 const NOISE = /* glsl */ `
 float h31(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -69,7 +82,7 @@ function withFx<M extends Material>(m: M, u: Fx): M {
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-  totalEmissiveRadiance += uEdgeColor * (1.0 - smoothstep(cut, cut + uEdge, dn)) * step(0.001, uProgress) * 4.0 + vec3(uFlash);`,
+  totalEmissiveRadiance += uEdgeColor * (1.0 - smoothstep(cut, cut + uEdge, dn)) * step(0.001, uProgress) * 4.0;`,
       )
   }
   m.customProgramCacheKey = () => 'cs-fx'
@@ -77,17 +90,63 @@ function withFx<M extends Material>(m: M, u: Fx): M {
 }
 
 // ---------- shared, cheap geometry ----------
-const VERT = 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
 const glow = (color: Color, intensity: number, radius: number, power: number) =>
   new ShaderMaterial({
     uniforms: { uColor: { value: color }, uI: { value: intensity } },
-    vertexShader: VERT,
+    vertexShader: PLANE_VERT,
     fragmentShader: `uniform vec3 uColor; uniform float uI; varying vec2 vP; void main(){ vec3 c = uColor * uI * pow(max(1.0 - length(vP) / ${radius.toFixed(3)}, 0.0), ${power.toFixed(2)}); gl_FragColor = vec4(c, max(c.r, max(c.g, c.b)));${OUT}`,
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
   })
+
+/** The light cone from the plinth to the mark. Only the far wall is drawn (BackSide), so it never tints a logo. */
+const BEAM_VERT = /* glsl */ `
+  varying float vH;
+  varying float vFacing;
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vH = uv.y;
+    vFacing = abs(dot(normalize(normalMatrix * normal), normalize(mv.xyz)));
+    gl_Position = projectionMatrix * mv;
+  }`
+const BEAM_FRAG = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uI;
+  varying float vH;
+  varying float vFacing;
+  void main() {
+    gl_FragColor = vec4(uColor, pow(1.0 - vH, 2.0) * smoothstep(0.0, 0.5, vFacing) * uI);${OUT}`
+/** Sparks rising in the cone in a six-second loop. position holds angle, radius and phase. */
+const SPARK_VERT = /* glsl */ `
+  uniform float uTime;
+  uniform float uBuffer; // drawing buffer height in pixels
+  varying float vA;
+  void main() {
+    float life = fract(uTime / 6.0 + position.z);
+    float r = mix(0.62, 0.95, life) * position.y;
+    vec4 mv = modelViewMatrix * vec4(cos(position.x) * r, life * ${BEAM_H.toFixed(1)}, sin(position.x) * r, 1.0);
+    vA = sin(life * 3.14159);
+    gl_Position = projectionMatrix * mv;
+    gl_PointSize = 0.05 * length(modelViewMatrix[0].xyz) * uBuffer * projectionMatrix[1][1] * 0.5 / -mv.z;
+  }`
+const SPARK_FRAG = /* glsl */ `
+  uniform vec3 uColor;
+  varying float vA;
+  void main() {
+    float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5));
+    gl_FragColor = vec4(uColor * 1.8, a * a * vA);${OUT}`
+
+function sparkGeometry() {
+  const p = new Float32Array(MOTES * 3)
+  const g = (i: number) => (i * 0.618034) % 1 // golden-ratio steps: even spread, the same on every load
+  for (let i = 0; i < MOTES; i++) p.set([Math.PI * (1 + g(i)), 0.2 + 0.75 * g(i * 7 + 3), g(i * 3 + 1)], i * 3) // the far half only
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new BufferAttribute(p, 3))
+  geo.boundingSphere = new Sphere(new Vector3(0, BEAM_H / 2, 0), 1.5)
+  return geo
+}
 
 const tokenBody = new CylinderGeometry(TOKEN_R, TOKEN_R, 0.16, 96, 1).rotateX(Math.PI / 2)
 const tokenRim = new TorusGeometry(TOKEN_R - 0.035, 0.042, 12, 128).translate(0, 0, 0.08)
@@ -182,7 +241,7 @@ interface Model {
 /** The stack splash: a pedestal and the selected tech, built imperatively and placed on the anchor by
  *  the scene. Lit by RoomEnvironment through PMREM on these materials only: no scene lights, so nothing
  *  here touches other scenes on the shared canvas. */
-export function buildStage(gl: WebGLRenderer, still: boolean) {
+export function buildStage(gl: WebGLRenderer, warm: (obj: Object3D) => Promise<void>) {
   const pm = new PMREMGenerator(gl)
   const env = pm.fromScene(new RoomEnvironment(), 0.04).texture
   pm.dispose()
@@ -203,7 +262,7 @@ export function buildStage(gl: WebGLRenderer, still: boolean) {
   const dialMat = keep(
     new ShaderMaterial({
       uniforms: { uColor: { value: new Color(css('--color-gold-200')) }, uI: { value: 0.55 } },
-      vertexShader: VERT,
+      vertexShader: PLANE_VERT,
       fragmentShader: `uniform vec3 uColor; uniform float uI; varying vec2 vP; void main(){
         float a = atan(vP.y, vP.x) / 6.2831853 * 144.0;
         float w = fwidth(a) * 1.2;
@@ -222,51 +281,83 @@ export function buildStage(gl: WebGLRenderer, still: boolean) {
   dial.add(line)
   dial.position.set(0, HOLDER_Y, -0.9)
 
-  // pedestal: our own two-step plinth, gold rims, a teal inlay and a glow pool
+  // pedestal: our own plinth, three twelve-sided steps with gold rims, gems on alternate corners and a rune ring
   const ped = new Group()
   ped.position.y = PED_Y
-  const dark = keep(new MeshStandardMaterial({ color: css('--color-ink-800'), metalness: 0.75, roughness: 0.42, envMap: env, envMapIntensity: 0.9 }))
-  const top = keep(new MeshStandardMaterial({ color: css('--color-ink-900'), metalness: 0.5, roughness: 0.34, envMap: env, envMapIntensity: 0.45 }))
-  const base = new Mesh(keep(new CylinderGeometry(1.12, 1.22, 0.2, 72)), [dark, top, dark])
-  base.position.y = -0.1
-  const foot = new Mesh(keep(new CylinderGeometry(1.26, 1.32, 0.07, 72)), [dark, dark, dark])
-  foot.position.y = -0.235
-  const ring = (r: number, tube: number, y: number) => {
-    const m = new Mesh(keep(new TorusGeometry(r, tube, 8, 128)), gold)
-    m.rotation.x = Math.PI / 2
-    m.position.y = y
-    return m
+  const dark = keep(new MeshStandardMaterial({ color: css('--color-ink-800'), metalness: 0.75, roughness: 0.42, envMap: env, envMapIntensity: 0.9, flatShading: true }))
+  const plate = keep(new MeshStandardMaterial({ color: goldHex, metalness: 1, roughness: 0.55, envMap: env, flatShading: true }))
+  const step = (top: number, bottom: number, h: number, y: number, m: Material) => {
+    const body = new Mesh(keep(new CylinderGeometry(top, bottom, h, 12)), m)
+    body.position.y = y
+    const rim = new Mesh(keep(new TorusGeometry(top, 0.016, 6, 12)), plate) // 12 segments: the rim follows the facets
+    rim.rotation.x = Math.PI / 2
+    rim.position.y = y + h / 2
+    ped.add(body, rim)
   }
-  const inlayMat = keep(new MeshBasicMaterial({ color: teal.clone().multiplyScalar(2.2) }))
-  const inlay = new Mesh(keep(new RingGeometry(0.72, 0.765, 128)), inlayMat)
-  const poolMat = keep(glow(teal.clone(), 0.5, 0.74, 2.2))
-  const pool = new Mesh(keep(new CircleGeometry(0.74, 64)), poolMat)
-  const shadowMat = keep(
+  step(1.02, 1.1, 0.14, -0.07, dark)
+  step(1.24, 1.34, 0.12, -0.2, plate)
+  step(1.46, 1.52, 0.06, -0.29, dark)
+
+  const gemMat = keep(new MeshBasicMaterial())
+  const gemGeo = keep(new OctahedronGeometry(0.05))
+  for (let i = 0; i < 6; i++) {
+    const gem = new Mesh(gemGeo, gemMat)
+    gem.position.setFromCylindricalCoords(1.1, (i / 6) * Math.PI * 2, -0.09)
+    ped.add(gem)
+  }
+
+  const flat = { transparent: true, depthWrite: false, blending: AdditiveBlending }
+  const runeMat = keep(
     new ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: 'varying vec2 vP; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, pow(1.0 - clamp(length(vP) / 0.6, 0.0, 1.0), 1.6) * 0.6); }',
-      transparent: true,
-      depthWrite: false,
+      uniforms: { uTime: { value: 0 }, uProgress: { value: 1 }, uColor: { value: teal }, uIntensity: { value: RUNE } },
+      vertexShader: PLANE_VERT,
+      fragmentShader: RUNE_FRAG,
+      ...flat,
     }),
   )
-  const shadow = new Mesh(keep(new CircleGeometry(0.6, 48)), shadowMat)
-  for (const [m, y, order] of [
-    [inlay, 0.002, 1],
-    [pool, 0.003, 2],
-    [shadow, 0.004, 3],
+  const poolMat = keep(glow(teal.clone(), 0.5, 0.78, 1.6))
+  for (const [m, y] of [
+    [new Mesh(keep(new RingGeometry(0.78, 0.99, 96, 1)), runeMat), 0.004],
+    [new Mesh(keep(new CircleGeometry(0.78, 64)), poolMat), 0.003],
   ] as const) {
     m.rotation.x = -Math.PI / 2
     m.position.y = y
-    m.renderOrder = order
+    ped.add(m)
   }
-  ped.add(base, foot, ring(1.12, 0.02, 0), ring(1.26, 0.014, -0.2), inlay, pool, shadow)
+
+  const beamTint = teal.clone()
+  const strikeGold = new Color(css('--color-gold-200'))
+  const beamMat = keep(new ShaderMaterial({ uniforms: { uColor: { value: beamTint }, uI: { value: BEAM } }, vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG, side: BackSide, ...flat }))
+  const beam = new Mesh(keep(new CylinderGeometry(0.95, 0.62, BEAM_H, 48, 1, true).translate(0, BEAM_H / 2, 0)), beamMat)
+  const sparkMat = keep(new ShaderMaterial({ uniforms: { uTime: { value: 0 }, uBuffer: { value: 1 }, uColor: { value: beamTint } }, vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG, ...flat }))
+  const sparks = new Points(keep(sparkGeometry()), sparkMat)
+  // the lock-in's ring of light, running outward just over the top step: a hard teal front with a gold trail
+  const waveMat = keep(
+    new ShaderMaterial({
+      uniforms: { uColor: { value: teal }, uTrail: { value: strikeGold }, uR: { value: 0 }, uI: { value: 0 } },
+      vertexShader: PLANE_VERT,
+      fragmentShader: `uniform vec3 uColor; uniform vec3 uTrail; uniform float uR; uniform float uI; varying vec2 vP; void main(){
+        float d = length(vP) - uR;
+        float front = 1.0 - smoothstep(0.02, 0.05, abs(d));
+        float trail = d < 0.0 ? exp(d * 5.0) * 0.45 : 0.0;
+        gl_FragColor = vec4(mix(uTrail, uColor * 2.5, front), max(front, trail) * uI);${OUT}`,
+      ...flat,
+    }),
+  )
+  const wave = new Mesh(keep(new CircleGeometry(2.1, 64)), waveMat)
+  wave.rotation.x = -Math.PI / 2
+  wave.position.y = 0.03
+  wave.visible = false
+  ped.add(beam, sparks, wave)
 
   const holder = new Group()
   holder.position.y = HOLDER_Y
   root.add(aura, dial, ped, holder)
+  root.visible = false // until its programs are compiled and the first mark is in: the poster covers meanwhile
+  const plinth = warm(root)
 
   // ---------- models: one per tech, built on first show and cached ----------
-  const fx = (scale: number): Fx => ({ uProgress: { value: 1 }, uEdge: { value: 0.08 }, uEdgeColor: { value: teal.clone() }, uScale: { value: scale }, uFlash: { value: 0 } })
+  const fx = (scale: number): Fx => ({ uProgress: { value: 1 }, uEdge: { value: 0.08 }, uEdgeColor: { value: teal.clone() }, uScale: { value: scale } })
   const enamel = (color: string, map?: Texture) =>
     new MeshPhysicalMaterial({ ...(map ? { map } : { color }), flatShading: true, roughness: 0.38, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.12, envMap: env, envMapIntensity: 0.7 })
 
@@ -309,7 +400,11 @@ export function buildStage(gl: WebGLRenderer, still: boolean) {
     if (!m) {
       const t = techById(id)!
       const l = t.policy === 'extrude' ? LOGOS3D[t.id] : undefined // never extrude a mark whose policy is not 'extrude'
-      m = l ? Promise.resolve(extruded(t.id, l)) : token(t)
+      m = (async () => {
+        const built = l ? extruded(t.id, l) : await token(t)
+        await Promise.all([plinth, warm(built.swap)])
+        return built
+      })()
       models.set(id, m)
     }
     return m
@@ -324,26 +419,34 @@ export function buildStage(gl: WebGLRenderer, still: boolean) {
     m.swap.scale.setScalar(1)
   }
 
+  /** The clock stands still under reduced motion and while paused: a finished change asks for one frame. */
+  const redraw = () => void (frame.dirty = true)
+
   async function show(id: string) {
     wanted = id
     const m = await model(id)
     if (wanted !== id || m === current) return
     const prev = current
     current = m
-    shown = true
+    root.visible = shown = true
     gsap.killTweensOf([m.u.uProgress, m.swap.rotation, m.swap.scale])
-    holder.add(m.swap)
     const tint = (m.tint.getHSL({ h: 0, s: 0, l: 0 }).l < 0.12 ? new Color(css('--color-gold-200')) : m.tint).clone()
-    if (still) {
+    if (frame.calm) {
+      gsap.killTweensOf([auraMat.uniforms.uColor.value, runeMat.uniforms.uProgress])
       settle(m)
-      if (prev) holder.remove(prev.swap)
+      holder.clear() // also a mark still on its way out
+      holder.add(m.swap)
       auraMat.uniforms.uColor.value.copy(tint)
+      runeMat.uniforms.uProgress.value = 1
+      redraw()
       return
     }
+    holder.add(m.swap)
     gsap.to(auraMat.uniforms.uColor.value, { r: tint.r, g: tint.g, b: tint.b, duration: DUR.glow, ease: 'glow' })
+    gsap.fromTo(runeMat.uniforms.uProgress, { value: 0 }, { value: 1, duration: DUR.glow, ease: 'glow' })
     const delay = prev ? DUR.fast : 0
     gsap.fromTo(m.u.uProgress, { value: 1 }, { value: 0, duration: DUR.glow, ease: 'show', delay })
-    gsap.fromTo(m.swap.rotation, { y: -0.7 }, { y: 0, duration: DUR.glow * 1.5, ease: 'settle', delay })
+    gsap.fromTo(m.swap.rotation, { y: -0.7 }, { y: 0, duration: DUR.glow * 1.5, ease: 'settle', delay, onComplete: redraw })
     gsap.fromTo(m.swap.scale, { x: 0.9, y: 0.9, z: 0.9 }, { x: 1, y: 1, z: 1, duration: DUR.glow, ease: 'settle', delay })
     if (prev) {
       gsap.killTweensOf([prev.u.uProgress, prev.swap.rotation])
@@ -352,13 +455,20 @@ export function buildStage(gl: WebGLRenderer, still: boolean) {
     }
   }
 
-  const pulse = { v: 0 }
+  /** Lock-in energy: beam width, strike 1..0 and how far the wave has run 0..1. */
+  const pulse = { width: 1, v: 0, wave: 1 }
+  /** LOCK IN pressed: the cone gathers until the strike. */
+  function charge() {
+    if (!frame.calm) gsap.to(pulse, { width: 0.4, duration: 0.28, ease: 'in' })
+  }
   function lockIn() {
     const m = current
-    if (!m || still) return
-    gsap.fromTo(m.u.uFlash, { value: 1.2 }, { value: 0, duration: DUR.glow, ease: 'glow' })
+    if (!m || frame.calm) return
     gsap.fromTo(m.swap.scale, { x: 1.14, y: 1.14, z: 1.14 }, { x: 1, y: 1, z: 1, duration: DUR.slower, ease: 'settle' })
-    gsap.fromTo(pulse, { v: 1 }, { v: 0, duration: DUR.glow * 1.5, ease: 'glow' })
+    gsap.killTweensOf(pulse)
+    gsap.to(pulse, { width: 1, duration: DUR.glow, ease: 'settle' })
+    gsap.fromTo(pulse, { v: 1 }, { v: 0, duration: DUR.glow, ease: 'glow', onComplete: redraw })
+    gsap.fromTo(pulse, { wave: 0 }, { wave: 1, duration: DUR.glow, ease: 'show' })
   }
 
   /** Builds what the visitor is likely to pick next while the main thread is idle. */
@@ -374,14 +484,21 @@ export function buildStage(gl: WebGLRenderer, still: boolean) {
   }
 
   function tick(t: number) {
-    if (!still) {
-      holder.position.y = HOLDER_Y + Math.sin(t * 1.1) * 0.05
-      holder.rotation.y = Math.sin(t * 0.5) * 0.45 // a swing, never edge-on
-      dial.rotation.z = -t * 0.031 // one turn every ~200 s
-    }
-    const lift = holder.position.y - HOLDER_Y
-    shadow.scale.setScalar(1 - lift * 1.2)
-    inlayMat.color.copy(teal).multiplyScalar(2.2 + pulse.v * 3)
+    const sway = frame.still ? 0 : 1 // the still faces the visitor
+    sparks.visible = !frame.still
+    holder.position.y = HOLDER_Y + Math.sin(t * 1.1) * 0.05 * sway
+    holder.rotation.y = Math.sin(t * 0.5) * 0.45 * sway // a swing, never edge-on
+    dial.rotation.z = -t * 0.031 // one turn every ~200 s
+    runeMat.uniforms.uTime.value = sparkMat.uniforms.uTime.value = t
+    sparkMat.uniforms.uBuffer.value = gl.domElement.height
+    beamTint.copy(auraMat.uniforms.uColor.value).lerp(teal, 0.85) // a hint of the mark's colour; half and half went grey on red marks
+    beam.scale.set(pulse.width, 1, pulse.width)
+    sparks.scale.copy(beam.scale)
+    beamMat.uniforms.uI.value = BEAM * (1 + 2 * pulse.v)
+    wave.visible = pulse.wave < 1
+    waveMat.uniforms.uR.value = 0.3 + 1.6 * pulse.wave
+    waveMat.uniforms.uI.value = 1 - pulse.wave ** 4 // full strength until it leaves the plinth
+    gemMat.color.copy(teal).multiplyScalar(GEM + pulse.v * 3)
     poolMat.uniforms.uI.value = 0.5 + pulse.v * 0.9
   }
 
@@ -390,7 +507,7 @@ export function buildStage(gl: WebGLRenderer, still: boolean) {
     own.forEach((x) => x.dispose())
   }
 
-  return { root, show, lockIn, prebuild, tick, dispose, ready: () => shown }
+  return { root, show, charge, lockIn, prebuild, tick, dispose, ready: () => shown }
 }
 
 export type StackStage = ReturnType<typeof buildStage>

@@ -1,23 +1,103 @@
-/* Projects (L12): the lobby of short banners and the detail panel. Every shape is ours, drawn in CSS.
+/* Projects: the lobby of tall banners and the detail panel. Every shape is ours, drawn in CSS and SVG.
    Banner insides are sized in cqw (the banner is the container), so one design scales from phone to desktop. */
 @layer components {
   .pj {
+    position: relative;
+    isolation: isolate;
+    overflow: clip; /* the wall ring is wider than the screen */
     background: radial-gradient(ellipse 62% 46% at 50% 60%, rgb(14 152 174 / 0.12), transparent 70%);
   }
+  /* The wall: still light shafts from the top centre, and one large ring of our sigil. */
+  .pj::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: conic-gradient(
+      from 180deg at 50% -4rem,
+      rgb(211 250 246 / 0.2),
+      rgb(211 250 246 / 0.05) 3deg,
+      transparent 6deg,
+      transparent 9deg,
+      rgb(47 208 196 / 0.1) 13deg,
+      transparent 18deg,
+      transparent 24deg,
+      rgb(47 208 196 / 0.07) 29deg,
+      transparent 36deg,
+      transparent 42deg,
+      rgb(47 208 196 / 0.05) 48deg,
+      transparent 56deg,
+      transparent 304deg,
+      rgb(47 208 196 / 0.05) 312deg,
+      transparent 318deg,
+      transparent 324deg,
+      rgb(47 208 196 / 0.07) 331deg,
+      transparent 336deg,
+      transparent 342deg,
+      rgb(47 208 196 / 0.1) 347deg,
+      transparent 351deg,
+      transparent 354deg,
+      rgb(211 250 246 / 0.05) 357deg,
+      rgb(211 250 246 / 0.2)
+    );
+    mask: linear-gradient(#000 20%, transparent 96%);
+    pointer-events: none;
+  }
+  .pj__ring {
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 62rem);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    color: var(--color-gold-200);
+    opacity: 0.13;
+    stroke-width: 0.12;
+    pointer-events: none;
+  }
+
+  .pj__ring :last-child {
+    display: none; /* the gem would be a blot at this size */
+  }
+
   .pj__in {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'head' 'stage' 'pager';
     gap: 1.75rem;
-    max-width: 75rem;
-    margin: 0 auto;
+    --bw: clamp(12.5rem, 100vw - 9.5rem, 17rem); /* phones: about 60 px of the neighbours show */
+    --gap: 1rem;
   }
+  /* From tablets up the lobby is one screen: the banners take the height, head and pager keep to the row's edges. */
   @media (width >= 48rem) {
+    .pj.hx-section {
+      display: grid;
+      min-height: calc(100svh - var(--hdr));
+      padding-block: 2.5rem;
+    }
     .pj__in {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: 'head pager' 'stage stage';
+      --n: 3;
+      --bw: clamp(11.5rem, min(28vw, 27svh), 21rem);
+      --gap: 1.25rem;
+      grid-template: 'head pager' auto 'stage stage' 1fr / minmax(0, 1fr) auto;
       align-items: end;
-      row-gap: 3rem;
+      width: calc(var(--n) * var(--bw) + (var(--n) - 1) * var(--gap));
+      margin-inline: auto;
+      row-gap: 2rem;
+    }
+  }
+  @media (width >= 64rem) {
+    .pj__in {
+      --bw: clamp(11.5rem, min(25vw, 27svh), 21rem);
+      --gap: 1.75rem;
+    }
+  }
+  @media (width >= 80rem) {
+    .pj__in {
+      --n: 5;
+      --bw: clamp(11.5rem, min(14.6vw, 27svh), 21rem);
+      --gap: 2.4vw;
     }
   }
   .pj__head {
@@ -27,37 +107,47 @@
     margin-top: 0.25rem;
   }
 
-  /* ---------- Stage: arrows either side of the row ---------- */
+  /* ---------- Stage: arrows either side of the row (under it on tablets) ---------- */
   .pj__stage {
-    --bw: min(15.5rem, 100vw - 9rem); /* phones: one banner between the arrows */
-    --gap: 1rem;
     grid-area: stage;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.75rem;
-    touch-action: pan-y; /* horizontal drags reach the swipe handler, vertical ones scroll */
+    position: relative;
+    min-width: 0;
   }
   @media (width >= 48rem) {
     .pj__stage {
-      --bw: 11.5rem;
+      touch-action: pan-y; /* horizontal drags reach the swipe handler, vertical ones scroll */
+      display: grid;
+      grid-template: 'row row' auto 'prev next' auto / 1fr 1fr;
+      align-self: center;
+      gap: 1.75rem 1.25rem;
+    }
+    .pj__row {
+      grid-area: row;
+    }
+    .pj__arrow:first-child {
+      grid-area: prev;
+      justify-self: end;
+    }
+    .pj__arrow:last-child {
+      grid-area: next;
     }
   }
   @media (width >= 64rem) {
     .pj__stage {
-      --bw: 12.5rem;
-      --gap: 1.5rem;
+      display: block;
     }
-  }
-  @media (width >= 80rem) {
-    .pj__stage {
-      --bw: 12.25rem;
-      --gap: 1.25rem;
+    .pj__stage .pj__arrow {
+      position: absolute;
+      top: calc(50% - 1.375rem);
+    }
+    .pj__arrow:first-child {
+      right: calc(100% + 1.25rem);
+    }
+    .pj__arrow:last-child {
+      left: calc(100% + 1.25rem);
     }
   }
   .pj__row {
-    position: relative;
-    isolation: isolate;
     display: flex;
     justify-content: center;
     gap: var(--gap);
@@ -66,21 +156,29 @@
     translate: var(--drag, 0) 0;
     transition: translate var(--duration-slow) var(--ease-settle);
   }
-  /* A teal glow behind the centre slot (out of the flex flow). */
-  .pj__row::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    top: -10%;
-    left: 50%;
-    width: calc(var(--bw) * 2.4);
-    height: 110%;
-    translate: -50% 0;
-    background: radial-gradient(closest-side, rgb(47 208 196 / 0.16), transparent);
-    pointer-events: none;
+  /* Phones: one row of every banner, edge to edge, each snapping to the centre. */
+  @media (width < 48rem) {
+    .pj__row {
+      justify-content: start;
+      margin: -1rem -1rem 0;
+      padding: 1.5rem calc(50% + 1rem - var(--bw) / 2) 2rem; /* room for the rods and the shadows */
+      overflow: auto hidden;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+    }
+    .pj__row .pb {
+      scroll-snap-align: center;
+      scroll-snap-stop: always;
+    }
   }
   .pj__stage[data-drag] .pj__row {
     transition: none;
+  }
+  @media (width < 48rem) {
+    .pj__pager {
+      margin-top: -1.25rem;
+    }
   }
 
   .pj__arrow {
@@ -152,6 +250,12 @@
     border: 0;
     background: none;
   }
+  @media (pointer: coarse) {
+    .pj__dot {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+  }
   .pj__dot::before {
     content: '';
     width: 9px;
@@ -184,20 +288,24 @@
     display: block;
     flex: none;
     aspect-ratio: 1;
-    padding: var(--rim);
+    border: var(--rim) solid transparent;
     border-radius: var(--radius-full);
-    background: conic-gradient(
-      from 210deg,
-      var(--color-gold-500),
-      var(--color-gold-200) 14%,
-      var(--color-gold-50) 20%,
-      var(--color-gold-300) 30%,
-      var(--color-gold-700) 52%,
-      var(--color-gold-500) 66%,
-      var(--color-gold-50) 74%,
-      var(--color-gold-200) 82%,
-      var(--color-gold-500)
-    );
+    /* Ink inside, gold on the rim only: an emblem still loading shows a dark disc. */
+    background:
+      linear-gradient(var(--color-ink-900), var(--color-ink-900)) padding-box,
+      conic-gradient(
+          from 210deg,
+          var(--color-gold-500),
+          var(--color-gold-200) 14%,
+          var(--color-gold-50) 20%,
+          var(--color-gold-300) 30%,
+          var(--color-gold-700) 52%,
+          var(--color-gold-500) 66%,
+          var(--color-gold-50) 74%,
+          var(--color-gold-200) 82%,
+          var(--color-gold-500)
+        )
+        border-box;
     box-shadow:
       0 0 0 2px rgb(1 8 15 / 0.9),
       0 6px 16px rgb(0 0 0 / 0.6);
@@ -205,7 +313,7 @@
   .pj-crest::after {
     content: '';
     position: absolute;
-    inset: var(--rim);
+    inset: 0;
     border-radius: inherit;
     box-shadow:
       inset 0 0 0 2px rgb(1 8 15 / 0.85),
@@ -223,14 +331,15 @@
     object-fit: cover;
   }
 
-  /* ---------- Banner: rod, cloth (gold trim + accent-tinted fill), crest, name, tag, chips, VIEW ---------- */
+  /* ---------- Banner: rod, cloth (gold edge, accent-tinted fill), crest, name, tag, chips, sigil or VIEW, trim ---------- */
   .pb {
     --accent: var(--color-teal-500);
+    --tail: 12cqw;
     position: relative;
     isolation: isolate;
     flex: none;
     width: var(--bw);
-    aspect-ratio: 196 / 330;
+    aspect-ratio: 196 / 470;
     container-type: inline-size;
     transform-origin: top; /* the lobby reveal unrolls each banner from its rod */
     filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.55));
@@ -269,25 +378,28 @@
   .pb__cloth,
   .pb__cloth::before,
   .pb__cloth::after {
-    --tail: 9cqw;
+    --cut: var(--tail, 9cqw);
     position: absolute;
-    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--tail)), 50% 100%, 0 calc(100% - var(--tail)));
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), 50% 100%, 0 calc(100% - var(--cut)));
   }
   .pb__cloth {
     z-index: -1;
     inset: 0;
-    background: linear-gradient(180deg, var(--color-gold-200), var(--color-gold-700) 38%, var(--color-gold-700) 80%, var(--color-gold-500));
-    transition: filter var(--duration-slower) var(--ease-glow);
+    background: linear-gradient(180deg, var(--color-gold-200), var(--color-gold-500) 30%, var(--color-gold-500) 80%, var(--color-gold-300));
   }
   .pb__cloth::before,
   .pb__cloth::after {
     content: '';
     inset: 2px;
   }
+  /* A diamond lattice over the accent: strong behind the crest, a second glow low on the cloth. */
   .pb__cloth::before {
     background:
-      radial-gradient(95% 30% at 50% 20%, color-mix(in oklab, var(--accent) 38%, transparent), transparent 78%),
-      linear-gradient(180deg, color-mix(in oklab, var(--accent) 24%, var(--color-teal-900)), var(--color-ink-900) 50%, var(--color-ink-950));
+      repeating-linear-gradient(57deg, rgb(209 180 124 / 0.12) 0 1px, transparent 1px 24px),
+      repeating-linear-gradient(-57deg, rgb(209 180 124 / 0.12) 0 1px, transparent 1px 24px),
+      radial-gradient(95% 27% at 50% 18%, color-mix(in oklab, var(--accent) 55%, transparent), transparent),
+      radial-gradient(70% 24% at 50% 78%, color-mix(in oklab, var(--accent) 26%, transparent), transparent),
+      linear-gradient(180deg, color-mix(in oklab, var(--accent) 34%, var(--color-teal-900)), var(--color-teal-900) 26%, var(--color-ink-950) 62%);
   }
   /* Folds: shade at the edges and three soft highlights. */
   .pb__cloth::after {
@@ -295,16 +407,44 @@
       90deg,
       rgb(0 0 0 / 0.5),
       transparent 10%,
-      rgb(255 255 255 / 0.05) 20%,
+      rgb(255 255 255 / 0.06) 20%,
       transparent 32%,
-      rgb(0 0 0 / 0.18) 40%,
-      rgb(255 255 255 / 0.06) 50%,
-      rgb(0 0 0 / 0.18) 60%,
+      rgb(0 0 0 / 0.2) 40%,
+      rgb(255 255 255 / 0.08) 50%,
+      rgb(0 0 0 / 0.2) 60%,
       transparent 68%,
-      rgb(255 255 255 / 0.05) 80%,
+      rgb(255 255 255 / 0.06) 80%,
       transparent 90%,
       rgb(0 0 0 / 0.5)
     );
+  }
+  .pb__trim {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    overflow: visible; /* the lead's crown stands on the rod */
+    color: var(--color-gold-200);
+    pointer-events: none;
+  }
+  .pb__gem {
+    fill: var(--color-ink-950);
+    stroke: var(--color-gold-200);
+    stroke-width: 1.5;
+  }
+  .pb__core {
+    fill: var(--color-teal-300);
+    stroke: none;
+  }
+  .pb__crown {
+    fill: var(--color-gold-500);
+    stroke: var(--color-gold-200);
+  }
+  .pb__glint {
+    fill: var(--color-teal-100);
+    stroke: none;
+    opacity: 0.75;
   }
   .pb__body {
     position: relative; /* the link's hit area fills this box */
@@ -312,23 +452,30 @@
     flex-direction: column;
     align-items: center;
     height: 100%;
-    padding: 11cqw 7cqw 0;
+    padding: 13cqw 7cqw 0;
     text-align: center;
   }
   .pb__crest {
-    --rim: max(3px, 1.6cqw);
-    width: 58cqw;
-    transition:
-      scale var(--duration-slower) var(--ease-glow),
-      filter var(--duration-slower) var(--ease-glow);
+    --rim: max(3px, 1.9cqw);
+    width: 70cqw;
+    transition: scale var(--duration-slower) var(--ease-glow);
+  }
+  /* A fine ticked ring around the crest. */
+  .pb__crest::before {
+    content: '';
+    position: absolute;
+    inset: calc(-4.5cqw - var(--rim));
+    border-radius: inherit;
+    background: repeating-conic-gradient(rgb(209 180 124 / 0.7) 0 1deg, transparent 1deg 5deg);
+    mask: radial-gradient(closest-side, transparent calc(100% - 2.2cqw), #000 calc(100% - 2cqw));
   }
   .pb__name {
-    margin-top: 6cqw;
+    margin-top: 8cqw;
     color: var(--color-gold-50);
     font-family: var(--font-display);
-    font-size: max(0.875rem, 8.2cqw);
+    font-size: max(0.875rem, 8.6cqw);
     font-weight: 700;
-    line-height: 1.15;
+    line-height: 1.12;
     letter-spacing: 0.05em;
     text-transform: uppercase;
     text-wrap: balance;
@@ -346,18 +493,19 @@
   .pb__tag {
     margin-top: 1.5cqw;
     color: var(--color-stone-200);
-    font-size: max(0.8125rem, 7cqw);
-    line-height: 1.3;
+    font-size: max(0.8125rem, 6.8cqw);
+    line-height: 1.25;
+    text-wrap: balance;
   }
   .pb__stack {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 4cqw;
-    margin-top: 6cqw;
+    gap: 3.5cqw;
+    margin-top: 5cqw;
   }
   .pb .tc {
-    --tc: max(2rem, 18cqw);
+    --tc: max(2rem, 19cqw);
   }
   .pb__more {
     color: var(--color-gold-200);
@@ -365,55 +513,93 @@
     font-weight: 600;
     letter-spacing: 0.04em;
   }
+  /* The low part of the cloth: the sigil, or VIEW in its place. */
+  .pb__foot {
+    position: absolute;
+    bottom: 30cqw;
+    display: grid;
+    place-items: center;
+    width: 47cqw;
+    aspect-ratio: 1;
+    color: var(--color-gold-200);
+  }
+  .pb__foot > * {
+    grid-area: 1 / 1;
+    transition: opacity var(--duration-base) var(--ease-glow);
+  }
+  .pb__sigil {
+    width: 100%;
+  }
   .pb__view {
-    --btn-h: 2.25rem;
-    margin: auto 0 13cqw;
-    padding: 0 1.25rem;
-    font-size: 0.8125rem;
-    pointer-events: none;
+    --btn-h: max(2.25rem, 17cqw);
+    padding: 0 max(1.25rem, 9.5cqw);
+    font-size: max(0.8125rem, 6.2cqw);
+    opacity: 0;
+  }
+  .pb[data-order='0'] .pb__sigil:not(:only-child),
+  .pb:has(.pb__link:focus-visible) .pb__sigil:not(:only-child) {
+    opacity: 0;
+  }
+  .pb[data-order='0'] .pb__view,
+  .pb:has(.pb__link:focus-visible) .pb__view {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .pb .pb__sigil:not(:only-child) {
+      opacity: 0;
+    }
+    .pb .pb__view {
+      opacity: 1;
+    }
   }
 
-  /* The lobby's first project, in the centre: brighter trim, larger crest, an accent glow behind. */
+  /* The lobby's first project, in the centre: brighter trim, larger crest. */
   .pb[data-order='0'] .pb__cloth {
-    background: linear-gradient(180deg, var(--color-gold-50), var(--color-gold-200) 22%, var(--color-gold-500) 55%, var(--color-gold-500) 80%, var(--color-gold-200));
+    background: linear-gradient(180deg, var(--color-gold-50), var(--color-gold-200) 40%, var(--color-gold-200) 80%, var(--color-gold-50));
+  }
+  .pb[data-order='0'] .pb__trim {
+    color: var(--color-gold-50);
   }
   .pb[data-order='0'] .pb__crest {
-    width: 64cqw;
+    width: 74cqw;
   }
 
-  /* Hover and keyboard focus: the trim brightens, the crest lifts, VIEW lights up like a hovered button. */
+  /* Hover and keyboard focus: light falls on the cloth, the crest lifts, VIEW takes the sigil's place. */
+  .pb__body::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(90% 50% at 50% 14%, rgb(211 250 246 / 0.2), transparent);
+    opacity: 0;
+    transition: opacity var(--duration-slower) var(--ease-glow);
+  }
   .pb:has(.pb__link:focus-visible) {
     outline: 2px solid var(--color-gold-200);
     outline-offset: 6px;
   }
-  .pb:has(.pb__link:focus-visible) .pb__cloth {
-    filter: brightness(1.2);
+  .pb:has(.pb__link:focus-visible) .pb__body::before {
+    opacity: 1;
   }
   .pb:has(.pb__link:focus-visible) .pb__view {
     --btn-ink: var(--color-gold-50);
   }
-  .pb:has(.pb__link:focus-visible) .pb__view::before,
-  .pb:has(.pb__link:focus-visible) .pb__view::after {
-    filter: brightness(1.3);
-  }
   @media (hover: hover) {
-    .pb:hover .pb__cloth {
-      filter: brightness(1.2);
+    .pb:hover .pb__body::before {
+      opacity: 1;
       transition-duration: var(--duration-fast);
-      transition-timing-function: var(--ease-settle);
+    }
+    .pb:hover .pb__sigil:not(:only-child) {
+      opacity: 0;
     }
     .pb:hover .pb__crest {
       scale: 1.04;
-      filter: drop-shadow(0 0 10px rgb(211 250 246 / 0.28));
       transition-duration: var(--duration-fast);
       transition-timing-function: var(--ease-settle);
     }
     .pb:hover .pb__view {
       --btn-ink: var(--color-gold-50);
-    }
-    .pb:hover .pb__view::before,
-    .pb:hover .pb__view::after {
-      filter: brightness(1.3);
+      opacity: 1;
     }
     .pb:hover .pb__view .hx-btn__fx::before {
       transform: translateX(280%) skewX(-14deg);
@@ -421,18 +607,92 @@
     }
   }
 
-  /* ---------- Detail panel: full width under the header, a full-screen sheet below 768 px ---------- */
+  /* ---------- Plain list: paper, and pages without JavaScript ---------- */
+  .pj__list {
+    display: none;
+    grid-column: 1 / -1;
+    gap: 1.5rem 2.5rem;
+  }
+  .pj__list li {
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-gold-700);
+  }
+  .pj__list h3 {
+    color: var(--color-gold-50);
+  }
+  .pj__list-tag {
+    color: var(--color-gold-200);
+  }
+  .pj__list a {
+    display: block;
+    width: fit-content;
+    padding-block: 0.25rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    overflow-wrap: anywhere;
+  }
+  html:not(.js) {
+    .pj__stage,
+    .pj__pager {
+      display: none;
+    }
+    .pj__list {
+      display: grid;
+    }
+    .pj__in {
+      width: min(100%, 75rem);
+    }
+    @media (width >= 48rem) {
+      .pj__list {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  }
+  @media print {
+    .pj,
+    .pj::before {
+      background: none;
+    }
+    .pj.hx-section {
+      min-height: 0;
+    }
+    :is(.pj__ring, .pj__stage, .pj__pager, .hx-dialog.pd[open]) {
+      display: none;
+    }
+    .pj__in {
+      display: block;
+      width: auto;
+    }
+    .pj__list {
+      display: block;
+    }
+    .pj__list li {
+      padding-block: 0.75rem;
+    }
+  }
+
+  /* ---------- Detail panel ----------
+     Phones, also held sideways: a full-screen page, one column, the dialog scrolls.
+     From 48rem up: under the site header, with its own head and foot, the middle scrolls; two columns from 64rem. */
   .hx-dialog.pd {
     --frame-fill: var(--color-ink-950);
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
   }
   .hx-dialog.pd[open] {
     display: grid;
-    grid-template-columns: 4rem minmax(0, 1fr);
-    grid-template-rows: auto auto auto minmax(0, 1fr);
-    grid-template-areas: 'crest title' 'crest tag' 'tabs tabs' 'main main';
-    column-gap: 1rem;
-    padding: 1.25rem 1rem 0;
-    overflow: hidden;
+    /* max-content rows: the dialog scrolls, and auto rows would squeeze the thumbnails (a scroller's own minimum is 0) */
+    grid-template:
+      'screen screen' max-content 'crest title' max-content 'crest tag' max-content 'info info' max-content
+      'thumbs thumbs' max-content 'nav nav' minmax(max-content, 1fr) / 3.5rem minmax(0, 1fr);
+    align-content: start;
+    column-gap: 0.875rem;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    overflow: hidden auto;
+    overscroll-behavior: contain;
     background:
       radial-gradient(70% 55% at 85% 30%, rgb(14 152 174 / 0.1), transparent 70%) padding-box,
       linear-gradient(var(--frame-fill), var(--frame-fill)) padding-box,
@@ -441,13 +701,31 @@
   .hx-dialog.pd[open]::backdrop {
     background: rgb(1 8 15 / 0.55);
   }
-  .pd .hx-dialog__body {
+  .pd.hx-frame::before,
+  .pd.hx-frame::after {
+    display: none; /* the inner hairline and the corners would scroll away */
+  }
+  .pd .hx-dialog__close {
+    position: fixed;
+    z-index: 3;
+    top: 0.625rem;
+    right: 0.625rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--color-gold-500);
+    border-radius: var(--radius-full);
+    background: var(--color-ink-950);
+    color: var(--color-gold-50);
+  }
+  .pd .hx-dialog__body,
+  .pd__main {
     display: contents;
   }
   .pd .hx-dialog__title {
     grid-area: title;
     align-self: end;
-    padding: 0 3rem 0 0;
+    margin-top: 1rem;
+    padding: 0;
     color: var(--color-gold-50);
     font-size: clamp(1.375rem, 1rem + 1.4vw, 2.25rem);
     font-weight: 700;
@@ -457,6 +735,10 @@
     grid-area: crest;
     align-self: center;
     width: 100%;
+  }
+  .pd__crest,
+  .pd__near .pj-crest {
+    --rim: 2px;
   }
   .pd__tag {
     grid-area: tag;
@@ -468,29 +750,162 @@
     letter-spacing: var(--tracking-label);
     text-transform: uppercase;
   }
-  .pd__tabs {
-    grid-area: tabs;
-    margin-top: 1rem;
-    border-bottom: 1px solid rgb(135 103 47 / 0.45);
+  .pd__years {
+    color: var(--color-stone-200);
+    white-space: nowrap;
   }
-  .pd__main {
-    grid-area: main;
+  .pd__years::before {
+    content: '·';
+    margin-inline: 0.5em;
+  }
+
+  /* The large screen in its gold frame, on a glow of the project's colour. */
+  .pd__screen {
+    grid-area: screen;
+    min-width: 0;
+    scroll-margin: 1rem;
+  }
+  .pd__shot {
+    display: grid;
+    place-items: center;
+    overflow: clip;
+    aspect-ratio: 16 / 10;
+    background: var(--color-ink-900);
+  }
+  .pd__shot img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+  .pd__shot[data-phone] {
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 45%, transparent), transparent) var(--color-ink-900);
+  }
+  .pd__shot[data-phone] img {
+    box-sizing: content-box;
+    width: auto;
+    height: 90%;
+    aspect-ratio: 640 / 1385;
     min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: 1.5rem 0.25rem 2.5rem 0;
+    border: max(2px, 0.35em) solid var(--color-ink-700);
+    border-radius: 1.4em;
+    outline: 1px solid var(--color-gold-500);
   }
-  .pd__panel:not([hidden]) {
-    animation: pd-crossfade 500ms linear;
+  .pd__screen .pd__shot {
+    border: 1px solid var(--color-gold-300);
+    box-shadow:
+      0 0 0 4px var(--color-ink-950),
+      0 0 0 5px var(--color-gold-700),
+      0 0 4rem color-mix(in oklab, var(--accent) 30%, transparent);
+    animation: pd-crossfade var(--duration-slow) linear;
   }
-  .pd__panel:focus-visible {
-    outline-offset: -2px;
+  .pd__caption {
+    margin-top: 0.875rem;
+    color: var(--color-stone-200);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+  .pd__thumbs {
+    display: flex;
+    grid-area: thumbs;
+    gap: 0.75rem;
+    min-width: 0;
+    margin: 1.5rem -1rem 0;
+    padding: 0.375rem 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1rem;
+    scrollbar-width: none;
+  }
+  .pd__thumbs li {
+    flex: none;
+    width: min(70%, 18rem);
+    scroll-snap-align: start;
+  }
+  .pd__thumb {
+    display: block;
+    width: 100%;
+    padding: 2px;
+    border: 1px solid var(--color-gold-700);
+    background: var(--color-ink-950);
+    font-size: 0.625rem; /* scales the small phone outline; it holds no text */
+  }
+  .pd__thumb[aria-current] {
+    border-color: var(--color-gold-200);
+    outline: 1px solid var(--color-gold-200);
+  }
+  .pd__thumb:focus-visible {
+    outline: 2px solid var(--color-gold-50);
+    outline-offset: 2px;
+  }
+  @media (hover: hover) {
+    .pd__thumb:hover {
+      border-color: var(--color-gold-50);
+    }
+  }
+
+  /* No screens: the project's banner hangs in their place and unrolls from its rod. */
+  .pd__hang {
+    --bw: 11.5rem;
+    grid-area: screen;
+    display: grid;
+    place-items: start center;
+    padding-block: 1.5rem 0.5rem;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 24%, transparent), transparent);
+  }
+  .pd__hang .pb {
+    animation: pd-unroll var(--duration-slower) var(--ease-settle) backwards;
+  }
+
+  .pd__info {
+    display: flex;
+    grid-area: info;
+    flex-direction: column;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+    min-width: 0;
   }
   .pd__desc {
     max-width: 68ch;
+    color: var(--color-gold-50);
+  }
+  .pd__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+  }
+  .pd__host {
+    color: var(--color-stone-200);
+    font-size: var(--text-small);
   }
   .pd__label {
-    margin-top: 1.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+  }
+  .pd__label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgb(135 103 47 / 0.85), transparent);
+  }
+  .pd__built li {
+    position: relative;
+    margin-top: 0.5rem;
+    padding-left: 1.375rem;
+    line-height: 1.45;
+  }
+  .pd__built li::before {
+    content: '';
+    position: absolute;
+    top: 0.5em;
+    left: 2px;
+    width: 7px;
+    height: 7px;
+    rotate: 45deg;
+    border: 1px solid var(--color-gold-200);
+    background: var(--color-teal-500);
   }
   .pd__chips {
     display: flex;
@@ -505,116 +920,180 @@
     color: var(--color-gold-50);
     font-size: var(--text-small);
   }
-  .pd__live {
-    display: flex;
-    flex-wrap: wrap;
+
+  /* Foot: previous and next project. */
+  .pd__nav {
+    display: grid;
+    grid-area: nav;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    gap: 0.75rem 1rem;
-    margin-top: 2rem;
-  }
-  .pd__host {
-    color: var(--color-stone-400);
-    font-size: var(--text-small);
-  }
-  .pd__techs {
-    display: grid;
-    max-width: 42rem;
-  }
-  .pd__techs li {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 1rem;
-    padding: 0.875rem 0;
-    border-bottom: 1px solid rgb(74 57 24 / 0.7);
-  }
-  .pd__techs .tc {
-    --tc: 2.75rem;
-  }
-  .pd__tech {
-    color: var(--color-gold-50);
-    font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .pd__lane {
-    color: var(--color-teal-300);
-    font-size: var(--text-label);
-    font-weight: 600;
-    line-height: var(--text-label--line-height);
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
-  }
-  .pd__blurb {
-    margin-top: 0.25rem;
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
-  }
-  .pd__figure {
-    display: grid;
-    justify-items: start;
+    align-self: end;
     gap: 0.75rem;
+    margin-top: 1.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgb(135 103 47 / 0.45);
   }
-  .pd__figure-art img {
+  .pd__near {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+    min-height: 3.25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-gold-200);
+    text-align: left;
+  }
+  .pd__near:last-child {
+    justify-self: end;
+    text-align: right;
+  }
+  .pd__near .hx-icon {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .pd__near .pj-crest {
+    width: 2.5rem;
+  }
+  .pd__near-txt {
+    min-width: 0;
+  }
+  .pd__near small {
     display: block;
-    width: min(22rem, 100%);
-    height: auto;
-    border: 1px solid var(--color-gold-500);
-    box-shadow:
-      0 0 0 4px var(--color-ink-950),
-      0 0 0 5px var(--color-gold-700);
+    color: var(--color-stone-200);
+    font-size: 0.75rem;
+    line-height: 1rem;
   }
-  .pd__figure figcaption {
-    color: var(--color-stone-400);
+  .pd__near b {
+    display: block;
+    font-family: var(--font-display);
     font-size: var(--text-small);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
-  .pd__splash {
-    display: none;
+  @media (hover: hover) {
+    .pd__near:hover {
+      color: var(--color-gold-50);
+    }
   }
-  @media (width >= 48rem) {
+  @media (width < 30rem) {
+    .pd__near .pj-crest {
+      display: none; /* narrow phones: the names need the room */
+    }
+  }
+
+  @media (width >= 48rem) and (height < 30rem) {
+    .hx-dialog.pd[open] {
+      grid-template:
+        'screen crest title' max-content 'screen crest tag' max-content 'screen info info' max-content
+        'thumbs thumbs thumbs' max-content 'nav nav nav' max-content / minmax(0, 1fr) 3rem minmax(0, 1fr);
+      column-gap: 1.25rem;
+    }
+    .pd .hx-dialog__title {
+      margin-top: 0;
+      padding-right: 3rem;
+    }
+    .pd__thumbs {
+      margin-inline: 0;
+      padding-inline: 0;
+    }
+  }
+
+  @media (width >= 48rem) and (height >= 30rem) {
     .hx-dialog.pd {
       inset: var(--hdr) 0 0;
-      width: 100%;
       height: calc(100dvh - var(--hdr));
-      max-height: none;
-      margin: 0;
     }
     .hx-dialog.pd[open] {
-      grid-template-columns: 5rem minmax(0, 1fr) minmax(14rem, 0.8fr);
-      grid-template-areas: 'crest title splash' 'crest tag splash' 'tabs tabs splash' 'main main splash';
+      grid-template: 'crest title' auto 'crest tag' auto 'main main' minmax(0, 1fr) 'nav nav' auto / 4rem minmax(0, 1fr);
       column-gap: 1.25rem;
-      padding: 2.25rem max(2rem, (100% - 75rem) / 2) 0;
+      padding: 1.25rem max(2.5rem, (100% - 96rem) / 2) 0;
+      overflow: hidden;
     }
-    /* The splash: the emblem large in its crest, an accent glow and two rings of our own. */
-    .pd__splash {
-      position: relative;
-      grid-area: splash;
-      display: grid;
-      place-items: center;
-      align-self: stretch;
-      margin-bottom: 2.5rem;
-      background: radial-gradient(closest-side, color-mix(in oklab, var(--accent, var(--color-teal-500)) 28%, transparent), transparent 85%);
+    .pd.hx-frame::before,
+    .pd.hx-frame::after {
+      display: block;
     }
-    .pd__splash::before,
-    .pd__splash::after {
-      content: '';
+    .pd .hx-dialog__close {
       position: absolute;
-      width: min(26rem, 96%);
-      aspect-ratio: 1;
-      border: 1px solid rgb(209 180 124 / 0.28);
-      border-radius: var(--radius-full);
-      pointer-events: none;
+      top: 1rem;
+      right: 1rem;
     }
-    .pd__splash::after {
-      width: min(23rem, 85%);
-      border-style: dashed;
-      border-color: rgb(209 180 124 / 0.18);
+    .pd .hx-dialog__title {
+      margin-top: 0;
+      padding-right: 3rem;
     }
-    .pd__splash-art {
-      --rim: 5px;
-      width: min(19rem, 72%);
-      animation: pd-cover 125ms linear;
+    .pd__main {
+      display: grid;
+      grid-area: main;
+      grid-template: 'screen' max-content 'thumbs' max-content 'info' max-content / minmax(0, 1fr);
+      align-content: start;
+      min-height: 0;
+      margin-top: 0.875rem;
+      padding: 0.5rem 0.5rem 1.5rem;
+      margin-inline: -0.5rem; /* room for the frame's outer line */
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+    }
+    .pd__thumbs {
+      margin: 0.75rem 0 0;
+      padding: 0.25rem 1px;
+    }
+    .pd__thumbs li {
+      width: 8.5rem;
+    }
+    .pd__nav {
+      margin-top: 0;
+      padding-block: 0.5rem;
+    }
+  }
+  @media (width >= 64rem) and (height >= 30rem) {
+    .pd__main {
+      /* The large screen takes what the height leaves it, so its thumbnails stay in view. */
+      grid-template: 'screen info' auto 'thumbs info' minmax(max-content, 1fr) / minmax(0, min(58%, (100dvh - var(--hdr) - 18.5rem) * 1.6)) minmax(0, 1fr);
+      column-gap: 3rem;
+    }
+    .pd__main[data-bare] {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      background: radial-gradient(closest-side at 66% 52%, color-mix(in oklab, var(--accent) 16%, transparent), transparent);
+    }
+    .pd__main[data-bare] .pd__info {
+      align-self: center;
+      gap: 2rem;
+    }
+    .pd__main[data-bare] .pd__desc {
+      font-size: 1.25rem;
+      line-height: 1.5;
+    }
+    .pd__main {
+      padding-bottom: 0;
+    }
+    .pd__hang {
+      --bw: clamp(11.5rem, (100dvh - var(--hdr) - 15rem) * 196 / 470, 21rem);
+      grid-row: 1 / -1;
+      padding-block: 1.5rem 0;
+    }
+    .pd__info {
+      margin-top: 0;
+      padding-bottom: 1.5rem;
+    }
+    .pd__actions {
+      order: 1;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .pj__dot[aria-current]::before {
+      background: Highlight;
+    }
+    .pd__thumb[aria-current] {
+      border-color: Highlight;
+      outline: 2px solid Highlight;
     }
   }
 }
@@ -623,15 +1102,10 @@
   from {
     opacity: 0;
   }
-  50% {
-    opacity: 0.75;
-  }
-  to {
-    opacity: 1;
-  }
 }
-@keyframes pd-cover {
+@keyframes pd-unroll {
   from {
-    opacity: 0.2;
+    opacity: 0;
+    transform: scaleY(0.2);
   }
 }
